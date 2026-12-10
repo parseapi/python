@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.1
+
+- Use a CI runner that supports the SDK’s Python 3.9 and 3.13 test matrix.
+- The SDK continues to select HTTP API 2.4.0.
+
 ## 1.14.0
 
 - Select HTTP API 2.4.0. Review renamed fields and native City and Company lookup methods before upgrading. Collection continuation uses the returned `next` path.
