@@ -81,11 +81,11 @@ expect_ok("phone", lambda: parse.phone("+14155552671"), lambda r: None if r["pho
 expect_ok("carrier junk free", lambda: parse.carrier("555-0100"), lambda r: None if r["valid"] is False else "expected invalid")
 expect_ok("caller junk free", lambda: parse.caller("555-0100"), lambda r: None if r["valid"] is False else "expected invalid")
 expect_ok("hlr junk free", lambda: parse.hlr("555-0100"), lambda r: None if r["valid"] is False else "expected invalid")
-expect_ok("domain", lambda: parse.domain("gmail.com"), lambda r: None if r["available"] is False else "gmail available?")
+expect_ok("domain", lambda: parse.domain("gmail.com"), lambda r: None if r["registered"] is True else "gmail available?")
 expect_ok("asn", lambda: parse.asn("AS13335"), lambda r: None if r["asn"] == 13335 else "wrong ASN")
 expect_ok("dns", lambda: parse.dns("example.com", type="A"), lambda r: None if any(record["type"] == "A" and isinstance(record["ttl"], int) for record in r["records"]) else "no A records")
 expect_ok("mx", lambda: parse.mx("gmail.com"), lambda r: None if r["mx"] else "no mx")
-expect_ok("useragent", lambda: parse.useragent(UA), lambda r: None if r["browser"] == "Chrome" else f"browser {r['browser']}")
+expect_ok("useragent", lambda: parse.useragent(UA), lambda r: None if (r.get("client") or {}).get("name") == "Chrome" else "expected Chrome")
 
 
 expect_ok(
@@ -110,15 +110,15 @@ expect_ok("holiday", lambda: parse.holiday("US"), lambda r: None if len(r["holid
 expect_ok(
     "holiday.date",
     lambda: parse.holiday.date("US", "2026-12-25"),
-    lambda r: None if r["holiday"] and r["holiday"]["name"] == "Christmas Day" else "not christmas",
+    lambda r: None if any(h["name"] == "Christmas Day" for h in r["holidays"]) else "not christmas",
 )
-expect_ok("holiday null", lambda: parse.holiday.date("US", "2026-08-12"), lambda r: None if r["holiday"] is None else "expected null")
+expect_ok("holiday null", lambda: parse.holiday.date("US", "2026-08-12"), lambda r: None if r["holidays"] == [] else "expected null")
 expect_ok("elevation", lambda: parse.elevation(35.2271, -80.8431), lambda r: None if isinstance(r["elevation"], (int, float)) else "no elevation")
 expect_ok("point", lambda: parse.point(36.0726, -79.792), lambda r: None if r["country"] == "US" else f"country {r['country']}")
 expect_ok("weather", lambda: parse.weather(40.7128, -74.006), lambda r: None if (r.get("station") or {}).get("id") else "no station")
 expect_ok("emoji", lambda: parse.emoji("rocket"), lambda r: None if r["emoji"] == "\U0001F680" else "wrong emoji")
 expect_ok("emoji.search", lambda: parse.emoji.search("fire", limit=5), lambda r: None if r["emojis"] else "empty")
-expect_ok("point deep triad", lambda: parse.point(36.0726, -79.792, deep=True), lambda r: None if isinstance(r.get("deep"), dict) else "deep missing")
+expect_ok("point country", lambda: parse.point(36.0726, -79.792), lambda r: None if r.get("country") == "US" else "wrong country")
 
 expect_error("honest 404", lambda: parse.city("notarealcityxyz"), "not_found")
 expect_error("bogus key 401", lambda: ParseAPI("bogus_key_123", retries=0).country("US"), "invalid_api_key")

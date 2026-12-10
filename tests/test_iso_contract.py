@@ -23,7 +23,7 @@ def test_iso_contracts_remain_raw_through_existing_sync_transport():
         assert result == sample["body"]
         assert len(calls) == 1
         assert calls[0].url.path == f"/{sample['operation']}/{sample['code']}"
-        assert calls[0].url.params.get("deep") == ("true" if sample["deep"] else None)
+        assert calls[0].url.params.get("deep") is None
 
 def test_iso_contracts_remain_raw_through_existing_async_transport():
     async def run():

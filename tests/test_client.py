@@ -24,25 +24,25 @@ def ok(body=None):
 
 URL_TABLE = [
     (lambda p: p.currency("JPY"), "https://api.parseapi.com/currency/JPY"),
-    (lambda p: p.currency("USD", deep=True, lang="fr"), "https://api.parseapi.com/currency/USD?deep=true&lang=fr"),
+    (lambda p: p.currency("USD", deep=True, lang="fr"), "https://api.parseapi.com/currency/USD?lang=fr"),
     (lambda p: p.currency.rate("USD", "EUR", date="2026-10-30", amount=0), "https://api.parseapi.com/currency/USD/EUR?date=2026-10-30&amount=0"),
-    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="compatible"), "https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible"),
-    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="compatible"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible"),
-    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="earlier"), "https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier"),
-    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="earlier"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier"),
-    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="later"), "https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later"),
-    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="later"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later"),
-    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="reject"), "https://api.parseapi.com/time/America%2FNew_York?at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject"),
-    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="reject"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&at=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject"),
+    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="compatible"), "https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible"),
+    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="compatible"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=compatible"),
+    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="earlier"), "https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier"),
+    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="earlier"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=earlier"),
+    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="later"), "https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later"),
+    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="later"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=later"),
+    (lambda p: p.time("America/New_York", at="2026-11-01T01:30:00", to="UTC", disambiguation="reject"), "https://api.parseapi.com/time/America%2FNew_York?datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject"),
+    (lambda p: p.time.at(40.71, -74.01, at="2026-11-01T01:30:00", to="UTC", disambiguation="reject"), "https://api.parseapi.com/time?lat=40.71&lon=-74.01&datetime=2026-11-01T01%3A30%3A00&to=UTC&disambiguation=reject"),
     (lambda p: p.time.zones(), "https://api.parseapi.com/time/zones"),
     (lambda p: p.time.zones('Europe'), "https://api.parseapi.com/time/zones?q=Europe"),
-    (lambda p: p.time('UTC', targets=['UTC', 'Asia/Tokyo', 'UTC']), "https://api.parseapi.com/time/UTC?targets=UTC%2CAsia%2FTokyo%2CUTC"),
-    (lambda p: p.time.at(0, 0, targets=['UTC', 'Asia/Tokyo', 'UTC']), "https://api.parseapi.com/time?lat=0&lon=0&targets=UTC%2CAsia%2FTokyo%2CUTC"),
+    (lambda p: p.time('UTC', targets=['UTC', 'Asia/Tokyo', 'UTC']), "https://api.parseapi.com/time/UTC?to=UTC%2CAsia%2FTokyo%2CUTC"),
+    (lambda p: p.time.at(0, 0, targets=['UTC', 'Asia/Tokyo', 'UTC']), "https://api.parseapi.com/time?lat=0&lon=0&to=UTC%2CAsia%2FTokyo%2CUTC"),
     (lambda p: p.card("001234"), "https://api.parseapi.com/card/001234"),
     (lambda p: p.card("00 1234-56"), "https://api.parseapi.com/card/00%201234-56"),
     (lambda p: p.time(), "https://api.parseapi.com/time"),
-    (lambda p: p.time("America/New_York", at="2026-09-05T15:00:00", to="Asia/Tokyo"), "https://api.parseapi.com/time/America%2FNew_York?at=2026-09-05T15%3A00%3A00&to=Asia%2FTokyo"),
-    (lambda p: p.time.at(0, 0, at="1970-01-01T00:00:00Z", to="UTC"), "https://api.parseapi.com/time?lat=0&lon=0&at=1970-01-01T00%3A00%3A00Z&to=UTC"),
+    (lambda p: p.time("America/New_York", at="2026-09-05T15:00:00", to="Asia/Tokyo"), "https://api.parseapi.com/time/America%2FNew_York?datetime=2026-09-05T15%3A00%3A00&to=Asia%2FTokyo"),
+    (lambda p: p.time.at(0, 0, at="1970-01-01T00:00:00Z", to="UTC"), "https://api.parseapi.com/time?lat=0&lon=0&datetime=1970-01-01T00%3A00%3A00Z&to=UTC"),
     (lambda p: p.dns("example.com"), "https://api.parseapi.com/dns/example.com"),
     (lambda p: p.dns("_dmarc.bücher.example.", type="txt"), "https://api.parseapi.com/dns/_dmarc.b%C3%BCcher.example.?type=txt"),
     (lambda p: p.industry("31-33"), "https://api.parseapi.com/industry/31-33"),
@@ -59,14 +59,14 @@ URL_TABLE = [
      "https://api.parseapi.com/date/03%2F04%2F2026?format=dmy&to=2026-04-05"),
     (lambda p: p.date.today(to="2026-12-25"), "https://api.parseapi.com/date?to=2026-12-25"),
     (lambda p: p.timezone.at(0, -0.5, at="2026-09-05T00:00:00Z"),
-     "https://api.parseapi.com/timezone?lat=0&lon=-0.5&at=2026-09-05T00%3A00%3A00Z"),
+     "https://api.parseapi.com/timezone?lat=0&lon=-0.5&datetime=2026-09-05T00%3A00%3A00Z"),
     (lambda p: p.timezone("America/New_York", at="2026-09-05T15:00:00", to="Europe/London"),
-     "https://api.parseapi.com/timezone/America%2FNew_York?at=2026-09-05T15%3A00%3A00&to=Europe%2FLondon"),
+     "https://api.parseapi.com/timezone/America%2FNew_York?datetime=2026-09-05T15%3A00%3A00&to=Europe%2FLondon"),
     (lambda p: p.weather(0, 0, deep=True, date="2026-08-28"),
-     "https://api.parseapi.com/weather?lat=0&lon=0&deep=true&date=2026-08-28"),
+     "https://api.parseapi.com/weather?lat=0&lon=0&date=2026-08-28"),
     (lambda p: p.ip("8.8.8.8"), "https://api.parseapi.com/ip/8.8.8.8"),
     (lambda p: p.ip.self(), "https://api.parseapi.com/ip"),
-    (lambda p: p.ip("8.8.8.8", deep=True), "https://api.parseapi.com/ip/8.8.8.8?deep=true"),
+    (lambda p: p.ip("8.8.8.8", deep=True), "https://api.parseapi.com/ip/8.8.8.8"),
     (lambda p: p.continent("NA"), "https://api.parseapi.com/continent/NA"),
     (lambda p: p.continent.countries("NA"), "https://api.parseapi.com/continent/NA/countries"),
 
@@ -101,7 +101,7 @@ URL_TABLE = [
 
 
 
-    (lambda p: p.phone("+14155552671", deep=True), "https://api.parseapi.com/phone/%2B14155552671?deep=true"),
+    (lambda p: p.phone("+14155552671", deep=True), "https://api.parseapi.com/phone/%2B14155552671"),
     (lambda p: p.carrier("+14155552671"), "https://api.parseapi.com/carrier/%2B14155552671"),
     (lambda p: p.caller("4155552671", country="US"), "https://api.parseapi.com/caller/4155552671?country=US"),
     (lambda p: p.hlr("+447712345678"), "https://api.parseapi.com/hlr/%2B447712345678"),
@@ -109,7 +109,7 @@ URL_TABLE = [
     (lambda p: p.asn("AS13335"), "https://api.parseapi.com/asn/AS13335"),
     (lambda p: p.asn("13335"), "https://api.parseapi.com/asn/13335"),
     (lambda p: p.mx("example.com"), "https://api.parseapi.com/mx/example.com"),
-    (lambda p: p.useragent("TestUA/1.0"), "https://api.parseapi.com/useragent"),
+    (lambda p: p.useragent("TestUA/1.0"), "https://api.parseapi.com/useragent?ua=TestUA%2F1.0"),
 
 
     (lambda p: p.language("en"), "https://api.parseapi.com/language/en"),
@@ -118,10 +118,10 @@ URL_TABLE = [
     (lambda p: p.holiday("US", year=1955), "https://api.parseapi.com/holiday/US?year=1955"),
     (lambda p: p.holiday.date("US", "2026-12-25"), "https://api.parseapi.com/holiday/US/2026-12-25"),
     (lambda p: p.elevation(35.2, -80.8), "https://api.parseapi.com/elevation?lat=35.2&lon=-80.8"),
-    (lambda p: p.point(36.0726, -79.792, deep=True), "https://api.parseapi.com/point?lat=36.0726&lon=-79.792&deep=true"),
+    (lambda p: p.point(36.0726, -79.792, deep=True), "https://api.parseapi.com/point?lat=36.0726&lon=-79.792"),
     (
         lambda p: p.weather(40.7128, -74.006, deep=True),
-        "https://api.parseapi.com/weather?lat=40.7128&lon=-74.006&deep=true",
+        "https://api.parseapi.com/weather?lat=40.7128&lon=-74.006",
     ),
     (lambda p: p.emoji("rocket"), "https://api.parseapi.com/emoji/rocket"),
     (lambda p: p.emoji.search("fire", limit=20), "https://api.parseapi.com/emoji?q=fire&limit=20"),
@@ -139,7 +139,7 @@ def test_name_preserves_nullable_evidence_and_future_fields():
     body = {"name": "王", "valid": True, "deep": {"gender": None, "salutation": None}, "future": True}
     client, calls = make_client(ok(body))
     assert client.name("王", country="CN", deep=True) == body
-    assert str(calls[0].url).endswith("?country=CN&deep=true")
+    assert str(calls[0].url).endswith("?country=CN")
 
 
 def test_headers():
@@ -149,10 +149,10 @@ def test_headers():
     assert calls[0].headers["User-Agent"].startswith("parseapi-python/")
 
 
-def test_useragent_header_override():
+def test_useragent_explicit_input():
     client, calls = make_client(ok())
     client.useragent("Mozilla/5.0 (Test)")
-    assert calls[0].headers["User-Agent"] == "Mozilla/5.0 (Test)"
+    assert calls[0].url.params["ua"] == "Mozilla/5.0 (Test)"
 
 
 def test_missing_key(monkeypatch):
@@ -263,7 +263,7 @@ def test_async_client():
         result = await client.country("US")
         assert result["iso3"] == "USA"
         ip_result = await client.ip.self(deep=True)
-        assert str(calls[1].url) == "https://api.parseapi.com/ip?deep=true"
+        assert str(calls[1].url) == "https://api.parseapi.com/ip"
         await client.close()
 
     asyncio.run(run())
@@ -457,7 +457,7 @@ def test_adp_optional_depth_same_operation(method, args, options, async_mode):
         assert json.loads(calls[1].content) == {**json.loads(calls[0].content), "deep": True}
         assert not calls[1].url.query
     else:
-        assert dict(calls[1].url.params) == {**dict(calls[0].url.params), "deep": "true"}
+        assert dict(calls[1].url.params) == dict(calls[0].url.params)
 
 
 @pytest.mark.parametrize("name_local", ["München", None])
@@ -491,7 +491,7 @@ def test_async_currency_helpers_are_available_through_the_public_client():
             assert (await client.currency("JPY"))["digits"] == 0
             await client.currency.rate("USD", "EUR", date="2026-10-30", amount=0)
         assert calls[0].url.path == "/currency/JPY"
-        assert calls[0].headers["x-api-version"] == "2.2.0"
+        assert calls[0].headers["x-api-version"] == "2.4.0"
         assert str(calls[1].url) == "https://api.parseapi.com/currency/USD/EUR?date=2026-10-30&amount=0"
     asyncio.run(run())
 

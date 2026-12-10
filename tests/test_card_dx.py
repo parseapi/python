@@ -117,4 +117,4 @@ def test_optional_card_deep_in_sync_and_async_clients():
         async with AsyncParseAPI('fixture', transport=httpx.MockTransport(transport)) as client:
             assert await client.card('00-1234', deep=True) == body
     asyncio.run(run())
-    assert [str(request.url) for request in calls] == ['https://api.parseapi.com/card/00-1234?deep=true'] * 2
+    assert [str(request.url) for request in calls] == ['https://api.parseapi.com/card/00-1234'] * 2

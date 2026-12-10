@@ -21,7 +21,7 @@ def city_error_candidates(value: Any) -> Optional[List[CityAmbiguityCandidate]]:
         return None
     candidates = []
     for row in value[:2]:
-        if not isinstance(row, dict) or not isinstance(row.get('id'), str) or not re.fullmatch(r'city_[23456789abcdefghjkmnpqrstuvwxyz]{12}', row['id']) or row.get('object') != 'city':
+        if not isinstance(row, dict) or not isinstance(row.get('id'), str) or not re.fullmatch(r'city_[23456789abcdefghjkmnpqrstuvwxyz]{12}', row['id']) or row.get('object', 'city') != 'city':
             continue
         candidate = {'id': row['id'], 'object': 'city'}
         for key in ('name', 'name_local', 'country', 'country_name', 'state', 'state_name', 'type'):

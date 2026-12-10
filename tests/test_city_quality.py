@@ -16,7 +16,7 @@ def test_city_scope_and_matching_options(asynchronous):
         return httpx.Response(200, json=body)
 
     transport = httpx.MockTransport(respond)
-    scope = dict(country="JP", state="27", type="city", grain="municipality", hierarchy=True)
+    scope = dict(country="JP", state="27", type="city", level="municipality", hierarchy=True)
 
     async def run_async():
         async with AsyncParseAPI("test", transport=transport) as client:
@@ -24,7 +24,7 @@ def test_city_scope_and_matching_options(asynchronous):
             await client.city.search("Sakai", **scope, aliases=True)
             await client.city.nearest(34.57, 135.48, **scope)
             await client.city.nearby("Sakai", **scope, aliases=True, ambiguity="error")
-            await client.city.id("city_7aj899nvwyku", hierarchy=True)
+            await client.city.get("city_7aj899nvwyku", hierarchy=True)
 
     if asynchronous:
         asyncio.run(run_async())
@@ -38,13 +38,16 @@ def test_city_scope_and_matching_options(asynchronous):
 
     for query in seen[:4]:
         for key, value in scope.items():
-            assert query[key] == ("true" if value is True else value)
+            if key == "hierarchy":
+                assert key not in query
+                continue
+            assert query["level" if key == "grain" else key] == ("true" if value is True else value)
     assert seen[0]["ambiguity"] == "error"
     assert seen[0]["aliases"] == "true"
     assert seen[1]["aliases"] == "true"
     assert "aliases" not in seen[2]
     assert seen[3]["ambiguity"] == "error"
-    assert seen[4]["hierarchy"] == "true"
+    assert "hierarchy" not in seen[4]
 
 
 def test_city_disabled_optional_projections_preserve_older_response():

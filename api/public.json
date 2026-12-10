@@ -167,6 +167,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "level",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "grain",
           "type": "Optional[str]"
         },
@@ -313,6 +319,47 @@
       ],
       "returns": "Json"
     },
+    "city.get": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "hierarchy",
+          "type": "bool"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "deep",
+          "type": "bool"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "format",
+          "type": "Optional[Literal['geojson']]"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "romanized",
+          "type": "bool"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "lang",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "city.id": {
       "async": true,
       "parameters": [
@@ -373,6 +420,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -516,6 +569,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -681,6 +740,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "level",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "grain",
           "type": "Optional[str]"
         },
@@ -777,6 +842,53 @@
       ],
       "returns": "Json"
     },
+    "city.nearby_id": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "radius",
+          "type": "Optional[float]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "unit",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "limit",
+          "type": "Optional[int]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "cursor",
+          "type": "Optional[str]"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "page",
+          "type": "bool"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "lang",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "city.nearest": {
       "async": true,
       "parameters": [
@@ -806,6 +918,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -889,6 +1007,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -1079,6 +1203,23 @@
           "kind": "KEYWORD_ONLY",
           "name": "lang",
           "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "company.get": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "deep",
+          "type": "bool"
         }
       ],
       "returns": "Json"
@@ -1534,6 +1675,17 @@
       ],
       "returns": "Json"
     },
+    "email.verify": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "email",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
     "email_verify": {
       "async": true,
       "parameters": [
@@ -1695,6 +1847,7 @@
           "type": "str"
         },
         {
+          "default": "cldr",
           "kind": "KEYWORD_ONLY",
           "name": "shortcode_source",
           "type": "str"
@@ -2307,6 +2460,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "at",
           "type": "Optional[str]"
         },
@@ -2314,7 +2473,7 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "to",
-          "type": "Optional[str]"
+          "type": "Optional[Union[str, Sequence[str]]]"
         },
         {
           "default": false,
@@ -2407,6 +2566,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "at",
           "type": "Optional[str]"
         },
@@ -2414,7 +2579,7 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "to",
-          "type": "Optional[str]"
+          "type": "Optional[Union[str, Sequence[str]]]"
         },
         {
           "default": false,
@@ -2491,6 +2656,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "at",
           "type": "Optional[str]"
         },
@@ -2516,6 +2687,12 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "id",
           "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
         },
         {
           "default": null,
@@ -2556,6 +2733,12 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "lon",
           "type": "float"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
         },
         {
           "default": null,
@@ -2792,6 +2975,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "level",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "grain",
           "type": "Optional[str]"
         },
@@ -2938,6 +3127,47 @@
       ],
       "returns": "Json"
     },
+    "city.get": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "hierarchy",
+          "type": "bool"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "deep",
+          "type": "bool"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "format",
+          "type": "Optional[Literal['geojson']]"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "romanized",
+          "type": "bool"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "lang",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "city.id": {
       "async": false,
       "parameters": [
@@ -2998,6 +3228,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -3141,6 +3377,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -3306,6 +3548,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "level",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "grain",
           "type": "Optional[str]"
         },
@@ -3402,6 +3650,53 @@
       ],
       "returns": "Json"
     },
+    "city.nearby_id": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "radius",
+          "type": "Optional[float]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "unit",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "limit",
+          "type": "Optional[int]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "cursor",
+          "type": "Optional[str]"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "page",
+          "type": "bool"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "lang",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "city.nearest": {
       "async": false,
       "parameters": [
@@ -3431,6 +3726,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -3514,6 +3815,12 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "type",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "level",
           "type": "Optional[str]"
         },
         {
@@ -3704,6 +4011,23 @@
           "kind": "KEYWORD_ONLY",
           "name": "lang",
           "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "company.get": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "default": false,
+          "kind": "KEYWORD_ONLY",
+          "name": "deep",
+          "type": "bool"
         }
       ],
       "returns": "Json"
@@ -4159,6 +4483,17 @@
       ],
       "returns": "Json"
     },
+    "email.verify": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "email",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
     "email_verify": {
       "async": false,
       "parameters": [
@@ -4320,6 +4655,7 @@
           "type": "str"
         },
         {
+          "default": "cldr",
           "kind": "KEYWORD_ONLY",
           "name": "shortcode_source",
           "type": "str"
@@ -4932,6 +5268,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "at",
           "type": "Optional[str]"
         },
@@ -4939,7 +5281,7 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "to",
-          "type": "Optional[str]"
+          "type": "Optional[Union[str, Sequence[str]]]"
         },
         {
           "default": false,
@@ -5032,6 +5374,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "at",
           "type": "Optional[str]"
         },
@@ -5039,7 +5387,7 @@
           "default": null,
           "kind": "KEYWORD_ONLY",
           "name": "to",
-          "type": "Optional[str]"
+          "type": "Optional[Union[str, Sequence[str]]]"
         },
         {
           "default": false,
@@ -5116,6 +5464,12 @@
         {
           "default": null,
           "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
           "name": "at",
           "type": "Optional[str]"
         },
@@ -5141,6 +5495,12 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "id",
           "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
         },
         {
           "default": null,
@@ -5181,6 +5541,12 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "lon",
           "type": "float"
+        },
+        {
+          "default": null,
+          "kind": "KEYWORD_ONLY",
+          "name": "datetime",
+          "type": "Optional[str]"
         },
         {
           "default": null,

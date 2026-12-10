@@ -32,5 +32,5 @@ def test_name_formatting_locale_and_nullable_results(async_client, detail):
         with ParseAPI("fixture", transport=transport) as client:
             assert client.name("Robert James Smith", country="US", deep=True, name_locale="en-GB") == body
             client.name("Andrea", country="IT", deep=True)
-    assert str(calls[0].url) == "https://api.parseapi.com/name/Robert%20James%20Smith?country=US&deep=true&name_locale=en-GB"
-    assert str(calls[1].url) == "https://api.parseapi.com/name/Andrea?country=IT&deep=true"
+    assert str(calls[0].url) == "https://api.parseapi.com/name/Robert%20James%20Smith?country=US&name_locale=en-GB"
+    assert str(calls[1].url) == "https://api.parseapi.com/name/Andrea?country=IT"

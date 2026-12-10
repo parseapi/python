@@ -16,8 +16,8 @@ def test_time_explicit_locations_catalog_filters_and_observations(async_mode):
             result=method(*args,**kwargs)
             return await result if async_mode else result
         try:
-            assert await call(client.time.zones,country='US',area='America',offset='+00:00',abbreviation='UTC',dst=False,observes_dst=False,at='1970-01-01T00:00:00Z',details=True,sort='offset') == RICH
-            assert dict(calls[-1].url.params) == {'country': 'US', 'area': 'America', 'offset': '+00:00', 'abbreviation': 'UTC', 'dst': 'false', 'observes_dst': 'false', 'at': '1970-01-01T00:00:00Z', 'details': 'true', 'sort': 'offset'}
+            assert await call(client.time.zones,country='US',area='America',offset='+00:00',abbreviation='UTC',dst=False,observes_dst=False,datetime='1970-01-01T00:00:00Z',details=True,sort='offset') == RICH
+            assert dict(calls[-1].url.params) == {'country': 'US', 'area': 'America', 'offset': '+00:00', 'abbreviation': 'UTC', 'dst': 'false', 'observes_dst': 'false', 'datetime': '1970-01-01T00:00:00Z', 'sort': 'offset'}
             for source in [{'ip':'2001:db8::1'},{'city':'Springfield','country':'US','state':'IL'},{'country':'US'},{'iata':'JFK'},{'icao':'KJFK'},{'unlocode':'US NYC'},{'address':'1 Main Street','country':'US','state':'NY'}]:
                 assert await call(client.time,**source,targets=['UTC'],deep=True) == LOCATED
                 assert calls[-1].url.path == '/time'

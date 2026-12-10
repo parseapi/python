@@ -14,10 +14,10 @@ def test_ordinary_domain_preserves_unknown_and_false_sync_and_async():
             with ParseAPI("fixture", transport=httpx.MockTransport(transport)) as client:
                 assert client.domain("example.com", deep=True) == body
             assert len(calls) == 1
-            assert str(calls[0].url) == "https://api.parseapi.com/domain/example.com?deep=true"
+            assert str(calls[0].url) == "https://api.parseapi.com/domain/example.com"
             async def run():
                 async with AsyncParseAPI("fixture", transport=httpx.MockTransport(transport)) as client:
                     assert await client.domain("example.com", deep=True) == body
             asyncio.run(run())
             assert len(calls) == 2
-            assert all(request.headers["X-API-Version"] == "2.2.0" for request in calls)
+            assert all(request.headers["X-API-Version"] == "2.4.0" for request in calls)

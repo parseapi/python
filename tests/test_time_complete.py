@@ -24,10 +24,12 @@ def test_targets_validate_before_dispatch_and_preserve_observations(async_mode):
             with pytest.raises(ValueError):
                 await invoke(client.time, 'UTC', targets=['UTC'], to='UTC')
             assert calls == []
+            assert await invoke(client.time, 'UTC', to=['UTC', 'Asia/Tokyo']) == payload
+            assert calls[-1].url.params['to'] == 'UTC,Asia/Tokyo'
             for value in [None, [], [{'timezone': 'UTC', 'unix': 0}, {'timezone': 'UTC', 'unix': 0}]]:
                 payload['targets'] = value
                 assert await invoke(client.time, 'UTC', targets=['UTC', 'Asia/Tokyo', 'UTC']) == payload
-                assert calls[-1].url.params['targets'] == 'UTC,Asia/Tokyo,UTC'
+                assert calls[-1].url.params['to'] == 'UTC,Asia/Tokyo,UTC'
         finally:
             if async_mode:
                 await client.close()

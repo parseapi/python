@@ -30,8 +30,8 @@ def test_sync_and_async_emoji_catalog_and_text_body():
         assert calls[3].url.path == "/emoji/categories" and not calls[3].url.params
         assert calls[4].url.path == "/emoji/parse" and calls[4].method == "GET"
         assert calls[4].content == b''
-        assert dict(calls[4].url.params) == {"text": "x 👍🏿 👍🏿", "deep": "true", "lang": "fr"}
-        assert calls[4].headers["X-API-Version"] == "2.2.0"
+        assert dict(calls[4].url.params) == {"text": "x 👍🏿 👍🏿", "lang": "fr"}
+        assert calls[4].headers["X-API-Version"] == "2.4.0"
         if async_mode:
             await client.close()
         else:

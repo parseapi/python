@@ -32,7 +32,7 @@ def snapshot():
             for name in sorted(n for n in dir(client) if not n.startswith('_')):
                 member = getattr(client, name)
                 if callable(member):
-                    surface[name] = signature(member if inspect.ismethod(member) else member.__call__)
+                    surface[name] = signature(member if inspect.isroutine(member) else member.__call__)
                     if not inspect.ismethod(member):
                         for child in sorted(n for n in dir(member) if not n.startswith('_')):
                             method = getattr(member, child)

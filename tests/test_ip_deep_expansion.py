@@ -8,5 +8,5 @@ def test_ip_deep_preserves_new_fields_and_exact_unknown_values():
   calls.append(request);return httpx.Response(200,json=body)
  with ParseAPI('fixture',transport=httpx.MockTransport(transport)) as client:
   assert client.ip(body['ip'],deep=True)==body
- assert len(calls)==1 and calls[0].url.params['deep']=='true'
+ assert len(calls)==1 and 'deep' not in calls[0].url.params
  assert body['deep']['latitude']==0 and body['deep']['proxy'] is False and body['deep']['postal']=='00123'

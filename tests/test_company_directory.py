@@ -37,16 +37,16 @@ def exercise(async_client, operations, responses, **config):
 
 @pytest.mark.parametrize("async_client", [False, True])
 @pytest.mark.parametrize("operation,path,params", [
-    (lambda p: p.company.id("co_/é?+", deep=True), "/company/id/co_%2F%C3%A9%3F%2B", {"deep": "true"}),
+    (lambda p: p.company.get("co_/é?+", deep=True), "/company/id/co_%2F%C3%A9%3F%2B", {}),
     (lambda p: p.company.id("co_caczn6wf36hj"), "/company/id/co_caczn6wf36hj", {}),
-    (lambda p: p.company.search(query="Café & Co", country="us", limit=2, cursor="a+/=?&", deep=True), "/company", {"q": "Café & Co", "country": "us", "limit": "2", "cursor": "a+/=?&", "deep": "true"}),
+    (lambda p: p.company.search(query="Café & Co", country="us", limit=2, cursor="a+/=?&", deep=True), "/company", {"q": "Café & Co", "country": "us", "limit": "2", "cursor": "a+/=?&"}),
     (lambda p: p.company.search(domain="WWW.Example.COM."), "/company", {"domain": "WWW.Example.COM."}),
     (lambda p: p.company.search(ticker="BRK/B", exchange="X/Y"), "/company", {"ticker": "BRK/B", "exchange": "X/Y"}),
     (lambda p: p.company.search(identifier="0000/123", authority="US/SEC", country="US"), "/company", {"identifier": "0000/123", "authority": "US/SEC", "country": "US"}),
     (lambda p: p.company.search(query="", limit=0, cursor=""), "/company", {"q": "", "limit": "0", "cursor": ""}),
     (lambda p: p.company.search(country="US"), "/company", {"country": "US"}),
     (lambda p: p.company.search(industry="0700", industry_type="sic"), "/company", {"industry": "0700", "industry_type": "sic"}),
-    (lambda p: p.company.search(country="US", industry="0700", industry_type="sic", cursor="opaque+/=", limit=2, deep=True), "/company", {"country": "US", "industry": "0700", "industry_type": "sic", "cursor": "opaque+/=", "limit": "2", "deep": "true"}),
+    (lambda p: p.company.search(country="US", industry="0700", industry_type="sic", cursor="opaque+/=", limit=2, deep=True), "/company", {"country": "US", "industry": "0700", "industry_type": "sic", "cursor": "opaque+/=", "limit": "2"}),
     (lambda p: p.company.search(query="Example", industry="0700", industry_type="sic", deep=False), "/company", {"q": "Example", "industry": "0700", "industry_type": "sic"}),
 ])
 def test_routes_encoding_and_direct_request(async_client, operation, path, params):
@@ -56,7 +56,7 @@ def test_routes_encoding_and_direct_request(async_client, operation, path, param
     assert len(calls) == 1
     assert calls[0].url.raw_path.split(b"?")[0].decode() == path
     assert dict(calls[0].url.params) == params
-    assert calls[0].headers["X-API-Version"] == "2.2.0"
+    assert calls[0].headers["X-API-Version"] == "2.4.0"
     assert calls[0].headers["X-API-Key"] == "test_company"
     assert calls[0].extensions["timeout"]["read"] == 1.25
 
@@ -71,7 +71,7 @@ def test_plain_profiles_deep_triad_pagination_and_coverage(async_client):
     results, calls = exercise(async_client, operations, [(200, item) for item in expected])
     assert results == expected
     assert len(calls) == len(operations)
-    assert dict(calls[5].url.params) == {"q": "GitLab", "limit": "4", "cursor": "opaque+/=", "deep": "true"}
+    assert dict(calls[5].url.params) == {"q": "GitLab", "limit": "4", "cursor": "opaque+/="}
 
 
 @pytest.mark.parametrize("async_client", [False, True])
@@ -89,7 +89,7 @@ def test_company_number_callable_and_class_method_are_preserved(async_client):
     body = {"valid": True, "company": "51824753556", "deep": {"activity": None}}
     results, calls = exercise(async_client, [lambda p: p.company("51 824 753 556", country="AU", deep=True, lang="fr"), lambda p: cls.company(p, "51 824 753 556", country="AU", deep=True, lang="fr")], [(200, body)] * 2)
     assert results == [body, body]
-    assert str(calls[0].url) == str(calls[1].url) == "https://api.parseapi.com/company/51%20824%20753%20556?country=AU&deep=true&lang=fr"
+    assert str(calls[0].url) == str(calls[1].url) == "https://api.parseapi.com/company/51%20824%20753%20556?country=AU&lang=fr"
 
 
 @pytest.mark.parametrize("async_client", [False, True])
@@ -118,7 +118,7 @@ def test_sync_async_signatures_and_no_directory_lang():
 def test_readme_recipe_uses_explicit_selection_and_returned_cursor():
     section = (Path(__file__).resolve().parents[1] / "README.md").read_text().split("## Company directory\n", 1)[1]
     code = re.search(r"```python\n(.*?)```", section, re.S).group(1)
-    responses = [{"companies": [BASE], "next": "opaque+/="}, {**BASE, "deep": RICH}, {"companies": [], "next": None}, {"scope": "sample"}]
+    responses = [{"companies": [BASE], "next": "/company?q=GitLab&country=US&limit=5&cursor=opaque%2B%2F%3D"}, {**BASE, "deep": RICH}, {"companies": [], "next": None}, {"scope": "sample"}]
     calls = []
     def handler(request):
         calls.append(request)

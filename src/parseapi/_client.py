@@ -6,14 +6,14 @@ import math
 import random
 import time
 from email.utils import parsedate_to_datetime
-from typing import Any, Dict, List, Literal, Optional, Protocol, Sequence, Union, overload
+from typing import Any, Callable, Coroutine, Dict, Generic, List, Literal, Optional, Protocol, Sequence, TypeVar, Union, cast, overload
 from urllib.parse import quote
 
 import httpx
 from .city import CityAmbiguityCandidate, city_error_candidates
 
 VERSION = "1.13.1"
-_API_VERSION = "2.2.0"
+_API_VERSION = "2.4.0"
 DEFAULT_BASE_URL = "https://api.parseapi.com"
 DEFAULT_TIMEOUT = 10.0
 DEFAULT_RETRIES = 2
@@ -23,10 +23,20 @@ RETRY_AFTER_CAP = 5.0
 Json = Dict[str, Any]
 
 
+_MATCH_FIELDS = {
+    "ambiguous_company": ('id', 'name'),
+    "ambiguous_state": ('country', 'state', 'name', 'type'),
+    "ambiguous_county": ('country', 'state', 'county', 'name'),
+    "ambiguous_emoji": ('emoji', 'name'),
+}
+
+
 class ParseAPIError(Exception):
     """Every non-2xx response from the API. Branch on `code`, never on the message."""
 
     # Present only on HTTP409 ambiguous_city; other error instances are unchanged.
+    matches: Optional[List[Dict[str, Optional[str]]]] = None
+    countries: Optional[List[str]] = None
     candidates: Optional[List[CityAmbiguityCandidate]]
 
     def __init__(self, status: int, code: str, message: str, docs: Optional[str], request_id: Optional[str], retry_after: Optional[str] = None):
@@ -95,11 +105,26 @@ def _error_from(response: httpx.Response) -> ParseAPIError:
         candidates = city_error_candidates(body.get("candidates"))
         if candidates is not None:
             error.candidates = candidates
+    if error.status == 409:
+        rows = body.get("matches")
+        if error.code == "ambiguous_postal" and isinstance(body.get("countries"), list):
+            error.countries = [c for c in body["countries"] if isinstance(c, str) and re.fullmatch(r"[A-Z]{2}", c)]
+        elif error.code == "ambiguous_city" and isinstance(rows, list):
+            error.matches = [{k: v for k, v in row.items() if k != "object"} for row in city_error_candidates(rows) or []]
+        elif isinstance(rows, list) and error.code in _MATCH_FIELDS:
+            keys = _MATCH_FIELDS[error.code]
+            choices = rows[:2] if error.code == "ambiguous_company" else rows
+            nullable = {"ambiguous_state": "type", "ambiguous_county": "state"}.get(error.code)
+            error.matches = []
+            for row in choices:
+                if isinstance(row, dict) and all(key in row and (isinstance(row[key], str) or
+                        (key == nullable and row[key] is None)) for key in keys):
+                    error.matches.append({key: row[key] for key in keys})
     return error
 
 
 def _clean(params: Dict[str, Any]) -> Dict[str, Any]:
-    return {name: value for name, value in params.items() if value is not None and value is not False}
+    return {name: value for name, value in params.items() if name not in ("deep", "details", "page") and value is not None and value is not False}
 
 
 def _default_retries(path: str, params: Optional[Dict[str, Any]]) -> int:
@@ -148,42 +173,81 @@ class _CompanyAsyncClassCall(Protocol):
         deep: bool = False, lang: Optional[str] = None) -> Json: ...
 
 
-# A typed, non-data descriptor keeps the published class-level number method
-# while exposing a callable namespace to instances and static type checkers.
-class _CompanySyncDescriptor:
-    def __init__(self, lookup: _CompanySyncClassCall):
-        self._lookup = lookup
+_Client = TypeVar("_Client")
+_Lookup = TypeVar("_Lookup")
+_Namespace = TypeVar("_Namespace")
+
+
+class _LookupMethod(Generic[_Client, _Lookup, _Namespace]):
+    """Keep the class-level lookup callable and bind its namespace on first instance access."""
+
+    def __init__(self, lookup: _Lookup, bind: Callable[[_Client, _Lookup], _Namespace]):
+        self.lookup = lookup
+        self.bind = bind
+
+    def __set_name__(self, owner: type[Any], name: str) -> None:
+        self.name = name
 
     @overload
-    def __get__(self, instance: None, owner: Optional[type[Any]] = None) -> _CompanySyncClassCall: ...
+    def __get__(self, instance: None, owner: Optional[type[Any]] = None) -> _Lookup: ...
 
     @overload
-    def __get__(self, instance: ParseAPI, owner: Optional[type[Any]] = None) -> _CompanySync: ...
+    def __get__(self, instance: _Client, owner: Optional[type[Any]] = None) -> _Namespace: ...
 
-    def __get__(self, instance: Optional[ParseAPI], owner: Optional[type[Any]] = None) -> Union[_CompanySyncClassCall, _CompanySync]:
+    def __get__(self, instance: Optional[_Client], owner: Optional[type[Any]] = None) -> Union[_Lookup, _Namespace]:
         if instance is None:
-            return self._lookup
-        namespace = _CompanySync(instance, self._lookup)
-        instance.__dict__["company"] = namespace
+            return self.lookup
+        namespace = self.bind(instance, self.lookup)
+        vars(instance)[self.name] = namespace
         return namespace
 
 
-class _CompanyAsyncDescriptor:
-    def __init__(self, lookup: _CompanyAsyncClassCall):
-        self._lookup = lookup
+class _EmailSyncClassCall(Protocol):
+    def __call__(self, client: ParseAPI, /, email: str, *, deep: bool = False) -> Json: ...
 
-    @overload
-    def __get__(self, instance: None, owner: Optional[type[Any]] = None) -> _CompanyAsyncClassCall: ...
 
-    @overload
-    def __get__(self, instance: AsyncParseAPI, owner: Optional[type[Any]] = None) -> _CompanyAsync: ...
+_EmailResult = TypeVar("_EmailResult", covariant=True)
 
-    def __get__(self, instance: Optional[AsyncParseAPI], owner: Optional[type[Any]] = None) -> Union[_CompanyAsyncClassCall, _CompanyAsync]:
-        if instance is None:
-            return self._lookup
-        namespace = _CompanyAsync(instance, self._lookup)
-        instance.__dict__["company"] = namespace
-        return namespace
+
+class _EmailCall(Protocol[_EmailResult]):
+    def __call__(self, email: str, *, deep: bool = False) -> _EmailResult: ...
+    def verify(self, email: str) -> _EmailResult: ...
+
+
+def _bind_company_sync(lookup: _CompanySyncClassCall) -> _LookupMethod[ParseAPI, _CompanySyncClassCall, _CompanySync]:
+    return _LookupMethod(lookup, lambda client, method: _CompanySync(client, method))
+
+
+def _bind_email_sync(lookup: _EmailSyncClassCall) -> _LookupMethod[ParseAPI, _EmailSyncClassCall, _EmailCall[Json]]:
+    def bind(client: ParseAPI, method: _EmailSyncClassCall) -> _EmailCall[Json]:
+        def email(email: str, *, deep: bool = False) -> Json:
+            """Check an email's format and domain."""
+            return method(client, email, deep=deep)
+
+        setattr(email, "verify", client.email_verify)
+        return cast(_EmailCall[Json], email)
+
+    return _LookupMethod(lookup, bind)
+
+
+class _EmailAsyncClassCall(Protocol):
+    async def __call__(self, client: AsyncParseAPI, /, email: str, *, deep: bool = False) -> Json: ...
+
+
+def _bind_company_async(lookup: _CompanyAsyncClassCall) -> _LookupMethod[AsyncParseAPI, _CompanyAsyncClassCall, _CompanyAsync]:
+    return _LookupMethod(lookup, lambda client, method: _CompanyAsync(client, method))
+
+
+def _bind_email_async(lookup: _EmailAsyncClassCall) -> _LookupMethod[AsyncParseAPI, _EmailAsyncClassCall, _EmailCall[Coroutine[Any, Any, Json]]]:
+    def bind(client: AsyncParseAPI, method: _EmailAsyncClassCall) -> _EmailCall[Coroutine[Any, Any, Json]]:
+        async def email(email: str, *, deep: bool = False) -> Json:
+            """Check an email's format and domain."""
+            return await method(client, email, deep=deep)
+
+        setattr(email, "verify", client.email_verify)
+        return cast(_EmailCall[Coroutine[Any, Any, Json]], email)
+
+    return _LookupMethod(lookup, bind)
 
 
 class ParseAPI:
@@ -231,8 +295,8 @@ class ParseAPI:
         self.close()
 
     def _get(self, path: str, params: Optional[Dict[str, Any]] = None, headers: Optional[Dict[str, str]] = None, *, json: Optional[Dict[str, Any]] = None) -> Json:
-        if json is None and path in ('/email/verify', '/emoji/parse', '/emoji/convert'):
-            field = 'email' if path == '/email/verify' else 'text'
+        if json is None and path in ('/email/verify', '/emoji/parse', '/emoji/convert', '/useragent'):
+            field = {'/email/verify': 'email', '/useragent': 'ua'}.get(path, 'text')
             value = (params or {}).get(field)
             try:
                 use_body = not isinstance(value, str) or len(str(self._http.base_url).rstrip('/') + path + '?' + str(httpx.QueryParams(_clean(params or {})))) > 8000
@@ -271,6 +335,7 @@ class ParseAPI:
         """Deprecated source alias for county; API 2.2 returns county fields."""
         return self.county(code, country=country, state=state, deep=deep, lang=lang)
 
+    @_bind_email_sync
     def email(self, email: str, *, deep: bool = False) -> Json:
         """Parse an email and check its format and domain. Deep explicitly requests a metered
         deliverability check. Deep checks use one attempt by default. An explicit retry
@@ -315,7 +380,7 @@ class ParseAPI:
 
     def hlr(self, number: str, *, country: Optional[str] = None, deep: bool = False) -> Json:
         """Look up phone status at the last check. Live means assigned and connected means reachable
-        at that check. Cached results may be returned. Null means unconfirmed. Deep adds network
+        at that check. Cached results may be returned. Null means unconfirmed. This check includes network
         diagnostics within the same metered lookup. No automatic retries by default."""
         return self._get(f"/hlr/{_seg(number)}", {"country": country, "deep": deep})
 
@@ -329,7 +394,7 @@ class ParseAPI:
         return self._get(f"/stack/{_seg(domain)}", {"deep": deep, "pretty": pretty})
 
     def domain(self, domain: str, *, deep: bool = False) -> Json:
-        """Check whether a domain is registered. Deep adds registration dates, registrar, status and DNSSEC on paid plans."""
+        """Check whether a domain is registered. Available registration details include dates, registrar, status and DNSSEC on paid plans."""
         return self._get(f"/domain/{_seg(domain)}", {"deep": deep})
 
     def asn(self, asn: str, *, lang: Optional[str] = None) -> Json:
@@ -348,10 +413,11 @@ class ParseAPI:
         return self._get(f"/mx/{_seg(domain)}")
 
     def useragent(self, ua: str, *, deep: bool = False) -> Json:
-        return self._get("/useragent", {"deep": deep}, headers={"User-Agent": ua})
+        return self._get("/useragent", {"ua": ua})
 
-    @_CompanySyncDescriptor
+    @_bind_company_sync
     def company(self, number: str, *, country: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        """Deprecated. Use company.search() and company.get(id)."""
         return self._get(f"/company/{_seg(number)}", {"country": country, "deep": deep, "lang": lang})
 
     def language(self, code: str, *, deep: bool = False, lang: Optional[str] = None) -> Json:
@@ -365,15 +431,15 @@ class ParseAPI:
         return self._get("/elevation", {"lat": lat, "lon": lon})
 
     def point(self, lat: float, lon: float, *, deep: bool = False, lang: Optional[str] = None) -> Json:
-        """Resolve the country, state, county and timezone at coordinates. Deep adds terrain and
+        """Resolve the country, state, county and timezone at coordinates. Eligible plans include terrain and
         compact nearest-city context on every plan. The timezone ID stays in core. The nearest
         city is null when none is within 200 km."""
         return self._get("/point", {"lat": lat, "lon": lon, "deep": deep, "lang": lang})
 
     def weather(self, lat: float, lon: float, *, deep: bool = False, date: Optional[str] = None) -> Json:
-        """Get current conditions in metric and imperial units. Paid deep adds specialist current
-        measurements, forecasts and related detail. With deep, date selects a past UTC day (YYYY-
-        MM-DD) in history alongside current conditions. Date alone does not request history."""
+        """Get current conditions in metric and imperial units. Eligible plans include specialist current
+        measurements, forecasts and related detail. A date selects a past UTC day (YYYY-
+        MM-DD) in history alongside current conditions."""
         return self._get("/weather", {"lat": lat, "lon": lon, "deep": deep, "date": date})
 
 
@@ -435,11 +501,13 @@ class _CitySync:
     def __init__(self, client: ParseAPI):
         self._client = client
 
-    def __call__(self, name: str, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, grain: Optional[str] = None, aliases: bool = False, hierarchy: bool = False, ambiguity: Optional[str] = None, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
-        return self._client._get(f"/city/{_seg(name)}", {"romanized": romanized, "format": _city_format(format), "country": country, "state": state, "type": type, "grain": grain, "aliases": aliases, "hierarchy": hierarchy, "ambiguity": ambiguity, "deep": deep, "lang": lang})
+    def __call__(self, name: str, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None, aliases: bool = False, hierarchy: bool = False, ambiguity: Optional[str] = None, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
+        return self._client._get(f"/city/{_seg(name)}", {"format": _city_format(format), "country": country, "state": state, "type": type, "level": level if level is not None else grain, "aliases": aliases, "ambiguity": ambiguity, "deep": deep, "lang": lang})
 
     def id(self, id: str, *, hierarchy: bool = False, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
-        return self._client._get(f"/city/id/{_seg(id)}", {"romanized": romanized, "format": _city_format(format), "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return self._client._get(f"/city/id/{_seg(id)}", {"format": _city_format(format), "deep": deep, "lang": lang})
+
+    get = id
 
     def search(
         self,
@@ -450,7 +518,7 @@ class _CitySync:
         state: Optional[str] = None,
         limit: Optional[int] = None,
         type: Optional[str] = None,
-        grain: Optional[str] = None,
+        level: Optional[str] = None, grain: Optional[str] = None,
         aliases: bool = False,
         hierarchy: bool = False,
         min_population: Optional[int] = None,
@@ -463,13 +531,17 @@ class _CitySync:
         format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None,
     ) -> Json:
         spelling = match is not None or max_distance is not None
-        result = self._client._get("/city/search" if spelling else "/city", {"romanized": romanized, "format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "q": query, "match": match, "max_distance": max_distance, "country": country, "state": state, "type": type, "grain": grain, "aliases": aliases, "hierarchy": hierarchy, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "page": page, "cursor": cursor, "deep": deep, "lang": lang})
-        if spelling and format is None:
+        result = self._client._get("/city/search" if spelling else "/city", {"format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "q": query, "match": match, "max_distance": max_distance, "country": country, "state": state, "type": type, "level": level if level is not None else grain, "aliases": aliases, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang})
+        if spelling and format is None and "data" in result:
             return {"q": query, **({"country": country} if country else {}), **({"state": state} if state else {}), "cities": result["data"], "next_cursor": result.get("next_cursor")}
         return result
 
-    def nearest(self, lat: float, lon: float, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, grain: Optional[str] = None, hierarchy: bool = False, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
-        return self._client._get("/city", {"romanized": romanized, "format": _city_format(format), "lat": lat, "lon": lon, "country": country, "state": state, "type": type, "grain": grain, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+    def nearest(self, lat: float, lon: float, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None, hierarchy: bool = False, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
+        return self._client._get("/city", {"format": _city_format(format), "lat": lat, "lon": lon, "country": country, "state": state, "type": type, "level": level if level is not None else grain, "deep": deep, "lang": lang})
+
+    def nearby_id(self, id: str, *, radius: Optional[float] = None, unit: Optional[str] = None, limit: Optional[int] = None, cursor: Optional[str] = None, page: bool = False, lang: Optional[str] = None) -> Json:
+        """Find neighbors of the selected City using HTTP 2.4."""
+        return self._client._get(f"/city/id/{_seg(id)}/nearby", {"radius": radius, "unit": unit, "limit": limit, "cursor": cursor, "lang": lang})
 
     def nearby(
         self,
@@ -481,7 +553,7 @@ class _CitySync:
         state: Optional[str] = None,
         limit: Optional[int] = None,
         type: Optional[str] = None,
-        grain: Optional[str] = None,
+        level: Optional[str] = None, grain: Optional[str] = None,
         aliases: bool = False,
         hierarchy: bool = False,
         ambiguity: Optional[str] = None,
@@ -496,49 +568,49 @@ class _CitySync:
     ) -> Json:
         return self._client._get(
             f"/city/{_seg(name)}/nearby",
-            {"romanized": romanized, "format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "radius": radius, "unit": unit, "country": country, "state": state, "type": type, "grain": grain, "aliases": aliases, "hierarchy": hierarchy, "ambiguity": ambiguity, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "page": page, "cursor": cursor, "deep": deep, "lang": lang},
+            {"format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "radius": radius, "unit": unit, "country": country, "state": state, "type": type, "level": level if level is not None else grain, "aliases": aliases, "ambiguity": ambiguity, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang},
         )
 
 
     def list(
         self, *, country: Optional[str] = None, state: Optional[str] = None,
-        type: Optional[str] = None, grain: Optional[str] = None,
+        type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None,
         hierarchy: bool = False, limit: Optional[int] = None,
         min_population: Optional[int] = None, max_population: Optional[int] = None,
         countries: Optional[Union[str, Sequence[str]]] = None, exclude_countries: Optional[Union[str, Sequence[str]]] = None, timezones: Optional[Union[str, Sequence[str]]] = None, min_elevation: Optional[float] = None, max_elevation: Optional[float] = None, bbox: Optional[str] = None,
         sort: Optional[str] = None, cursor: Optional[str] = None, deep: bool = False, romanized: bool = False, lang: Optional[str] = None,
     ) -> Json:
-        return self._client._get("/city", {"romanized": romanized, "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "browse": True, "country": country, "state": state,
-            "type": type, "grain": grain, "hierarchy": hierarchy, "limit": limit,
+        return self._client._get("/city", {"countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "country": country, "state": state,
+            "type": type, "level": level if level is not None else grain, "limit": limit,
             "min_population": min_population, "max_population": max_population,
             "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang})
 
     def nearby_coordinates(
         self, lat: float, lon: float, *, radius: Optional[float] = None,
         unit: Optional[str] = None, country: Optional[str] = None, state: Optional[str] = None,
-        type: Optional[str] = None, grain: Optional[str] = None,
+        type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None,
         hierarchy: bool = False, limit: Optional[int] = None,
         min_population: Optional[int] = None, max_population: Optional[int] = None,
         countries: Optional[Union[str, Sequence[str]]] = None, exclude_countries: Optional[Union[str, Sequence[str]]] = None, timezones: Optional[Union[str, Sequence[str]]] = None, min_elevation: Optional[float] = None, max_elevation: Optional[float] = None, bbox: Optional[str] = None,
         sort: Optional[str] = None, cursor: Optional[str] = None, deep: bool = False, romanized: bool = False, lang: Optional[str] = None,
     ) -> Json:
-        return self._client._get("/city", {"romanized": romanized, "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "lat": lat, "lon": lon, "nearby": True,
+        return self._client._get("/city", {"countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "lat": lat, "lon": lon, "nearby": True,
             "radius": radius, "unit": unit, "country": country, "state": state,
-            "type": type, "grain": grain, "hierarchy": hierarchy, "limit": limit,
+            "type": type, "level": level if level is not None else grain, "limit": limit,
             "min_population": min_population, "max_population": max_population,
             "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang})
 
     def children(self, id: str, *, limit: Optional[int] = None, cursor: Optional[str] = None, romanized: bool = False, hierarchy: bool = False, deep: bool = False, lang: Optional[str] = None) -> Json:
         """Return reviewed children as a canonical list. Relationship coverage is partial."""
-        return self._client._get(f"/city/id/{_seg(id)}/children", {"limit": limit, "cursor": cursor, "romanized": romanized, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return self._client._get(f"/city/id/{_seg(id)}/children", {"limit": limit, "cursor": cursor, "deep": deep, "lang": lang})
 
     def ancestors(self, id: str, *, romanized: bool = False, hierarchy: bool = False, deep: bool = False, lang: Optional[str] = None) -> Json:
         """Return reviewed ancestors as a canonical list. Relationship coverage is partial."""
-        return self._client._get(f"/city/id/{_seg(id)}/ancestors", {"romanized": romanized, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return self._client._get(f"/city/id/{_seg(id)}/ancestors", {"deep": deep, "lang": lang})
 
     def siblings(self, id: str, *, limit: Optional[int] = None, cursor: Optional[str] = None, romanized: bool = False, hierarchy: bool = False, deep: bool = False, lang: Optional[str] = None) -> Json:
         """Return reviewed siblings as a canonical list. Relationship coverage is partial."""
-        return self._client._get(f"/city/id/{_seg(id)}/siblings", {"limit": limit, "cursor": cursor, "romanized": romanized, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return self._client._get(f"/city/id/{_seg(id)}/siblings", {"limit": limit, "cursor": cursor, "deep": deep, "lang": lang})
 
     def distance(self, from_id: str, to_id: str) -> Json:
         """Great-circle distance between stored centers. Unknown coordinates yield null."""
@@ -610,7 +682,7 @@ class _EmojiSync:
         """Extract complete emoji sequences. Positions are UTF-16 code units; end is exclusive."""
         return self._client._get("/emoji/parse", {"text": text, "deep": deep, "lang": lang})
 
-    def convert(self, text: str, *, direction: str, shortcode_source: str) -> Json:
+    def convert(self, text: str, *, direction: str, shortcode_source: str = "cldr") -> Json:
         """Convert complete sequences; unresolved codes stay literal. Offsets refer to input UTF-16."""
         return self._client._get("/emoji/convert", {"text": text, "direction": direction, "shortcode_source": shortcode_source})
 
@@ -685,8 +757,8 @@ class AsyncParseAPI:
     ) -> Json:
         import asyncio
 
-        if json is None and path in ('/email/verify', '/emoji/parse', '/emoji/convert'):
-            field = 'email' if path == '/email/verify' else 'text'
+        if json is None and path in ('/email/verify', '/emoji/parse', '/emoji/convert', '/useragent'):
+            field = {'/email/verify': 'email', '/useragent': 'ua'}.get(path, 'text')
             value = (params or {}).get(field)
             try:
                 use_body = not isinstance(value, str) or len(str(self._http.base_url).rstrip('/') + path + '?' + str(httpx.QueryParams(_clean(params or {})))) > 8000
@@ -723,6 +795,7 @@ class AsyncParseAPI:
         """Deprecated source alias for county; API 2.2 returns county fields."""
         return await self.county(code, country=country, state=state, deep=deep, lang=lang)
 
+    @_bind_email_async
     async def email(self, email: str, *, deep: bool = False) -> Json:
         """Parse an email and check its format and domain. Deep explicitly requests a metered
         deliverability check. Deep checks use one attempt by default. An explicit retry
@@ -767,7 +840,7 @@ class AsyncParseAPI:
 
     async def hlr(self, number: str, *, country: Optional[str] = None, deep: bool = False) -> Json:
         """Look up phone status at the last check. Live means assigned and connected means reachable
-        at that check. Cached results may be returned. Null means unconfirmed. Deep adds network
+        at that check. Cached results may be returned. Null means unconfirmed. This check includes network
         diagnostics within the same metered lookup. No automatic retries by default."""
         return await self._get(f"/hlr/{_seg(number)}", {"country": country, "deep": deep})
 
@@ -781,7 +854,7 @@ class AsyncParseAPI:
         return await self._get(f"/stack/{_seg(domain)}", {"deep": deep, "pretty": pretty})
 
     async def domain(self, domain: str, *, deep: bool = False) -> Json:
-        """Check whether a domain is registered. Deep adds registration dates, registrar, status and DNSSEC on paid plans."""
+        """Check whether a domain is registered. Available registration details include dates, registrar, status and DNSSEC on paid plans."""
         return await self._get(f"/domain/{_seg(domain)}", {"deep": deep})
 
     async def asn(self, asn: str, *, lang: Optional[str] = None) -> Json:
@@ -800,10 +873,11 @@ class AsyncParseAPI:
         return await self._get(f"/mx/{_seg(domain)}")
 
     async def useragent(self, ua: str, *, deep: bool = False) -> Json:
-        return await self._get("/useragent", {"deep": deep}, headers={"User-Agent": ua})
+        return await self._get("/useragent", {"ua": ua})
 
-    @_CompanyAsyncDescriptor
+    @_bind_company_async
     async def company(self, number: str, *, country: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        """Deprecated. Use company.search() and company.get(id)."""
         return await self._get(f"/company/{_seg(number)}", {"country": country, "deep": deep, "lang": lang})
 
     async def language(self, code: str, *, deep: bool = False, lang: Optional[str] = None) -> Json:
@@ -817,15 +891,15 @@ class AsyncParseAPI:
         return await self._get("/elevation", {"lat": lat, "lon": lon})
 
     async def point(self, lat: float, lon: float, *, deep: bool = False, lang: Optional[str] = None) -> Json:
-        """Resolve the country, state, county and timezone at coordinates. Deep adds terrain and
+        """Resolve the country, state, county and timezone at coordinates. Eligible plans include terrain and
         compact nearest-city context on every plan. The timezone ID stays in core. The nearest
         city is null when none is within 200 km."""
         return await self._get("/point", {"lat": lat, "lon": lon, "deep": deep, "lang": lang})
 
     async def weather(self, lat: float, lon: float, *, deep: bool = False, date: Optional[str] = None) -> Json:
-        """Get current conditions in metric and imperial units. Paid deep adds specialist current
-        measurements, forecasts and related detail. With deep, date selects a past UTC day (YYYY-
-        MM-DD) in history alongside current conditions. Date alone does not request history."""
+        """Get current conditions in metric and imperial units. Eligible plans include specialist current
+        measurements, forecasts and related detail. A date selects a past UTC day (YYYY-
+        MM-DD) in history alongside current conditions."""
         return await self._get("/weather", {"lat": lat, "lon": lon, "deep": deep, "date": date})
 
 
@@ -887,11 +961,13 @@ class _CityAsync:
     def __init__(self, client: AsyncParseAPI):
         self._client = client
 
-    async def __call__(self, name: str, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, grain: Optional[str] = None, aliases: bool = False, hierarchy: bool = False, ambiguity: Optional[str] = None, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
-        return await self._client._get(f"/city/{_seg(name)}", {"romanized": romanized, "format": _city_format(format), "country": country, "state": state, "type": type, "grain": grain, "aliases": aliases, "hierarchy": hierarchy, "ambiguity": ambiguity, "deep": deep, "lang": lang})
+    async def __call__(self, name: str, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None, aliases: bool = False, hierarchy: bool = False, ambiguity: Optional[str] = None, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
+        return await self._client._get(f"/city/{_seg(name)}", {"format": _city_format(format), "country": country, "state": state, "type": type, "level": level if level is not None else grain, "aliases": aliases, "ambiguity": ambiguity, "deep": deep, "lang": lang})
 
     async def id(self, id: str, *, hierarchy: bool = False, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
-        return await self._client._get(f"/city/id/{_seg(id)}", {"romanized": romanized, "format": _city_format(format), "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return await self._client._get(f"/city/id/{_seg(id)}", {"format": _city_format(format), "deep": deep, "lang": lang})
+
+    get = id
 
     async def search(
         self,
@@ -902,7 +978,7 @@ class _CityAsync:
         state: Optional[str] = None,
         limit: Optional[int] = None,
         type: Optional[str] = None,
-        grain: Optional[str] = None,
+        level: Optional[str] = None, grain: Optional[str] = None,
         aliases: bool = False,
         hierarchy: bool = False,
         min_population: Optional[int] = None,
@@ -915,13 +991,17 @@ class _CityAsync:
         format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None,
     ) -> Json:
         spelling = match is not None or max_distance is not None
-        result = await self._client._get("/city/search" if spelling else "/city", {"romanized": romanized, "format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "q": query, "match": match, "max_distance": max_distance, "country": country, "state": state, "type": type, "grain": grain, "aliases": aliases, "hierarchy": hierarchy, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "page": page, "cursor": cursor, "deep": deep, "lang": lang})
-        if spelling and format is None:
+        result = await self._client._get("/city/search" if spelling else "/city", {"format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "q": query, "match": match, "max_distance": max_distance, "country": country, "state": state, "type": type, "level": level if level is not None else grain, "aliases": aliases, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang})
+        if spelling and format is None and "data" in result:
             return {"q": query, **({"country": country} if country else {}), **({"state": state} if state else {}), "cities": result["data"], "next_cursor": result.get("next_cursor")}
         return result
 
-    async def nearest(self, lat: float, lon: float, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, grain: Optional[str] = None, hierarchy: bool = False, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
-        return await self._client._get("/city", {"romanized": romanized, "format": _city_format(format), "lat": lat, "lon": lon, "country": country, "state": state, "type": type, "grain": grain, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+    async def nearest(self, lat: float, lon: float, *, country: Optional[str] = None, state: Optional[str] = None, type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None, hierarchy: bool = False, deep: bool = False, format: Optional[Literal["geojson"]] = None, romanized: bool = False, lang: Optional[str] = None) -> Json:
+        return await self._client._get("/city", {"format": _city_format(format), "lat": lat, "lon": lon, "country": country, "state": state, "type": type, "level": level if level is not None else grain, "deep": deep, "lang": lang})
+
+    async def nearby_id(self, id: str, *, radius: Optional[float] = None, unit: Optional[str] = None, limit: Optional[int] = None, cursor: Optional[str] = None, page: bool = False, lang: Optional[str] = None) -> Json:
+        """Find neighbors of the selected City using HTTP 2.4."""
+        return await self._client._get(f"/city/id/{_seg(id)}/nearby", {"radius": radius, "unit": unit, "limit": limit, "cursor": cursor, "lang": lang})
 
     async def nearby(
         self,
@@ -933,7 +1013,7 @@ class _CityAsync:
         state: Optional[str] = None,
         limit: Optional[int] = None,
         type: Optional[str] = None,
-        grain: Optional[str] = None,
+        level: Optional[str] = None, grain: Optional[str] = None,
         aliases: bool = False,
         hierarchy: bool = False,
         ambiguity: Optional[str] = None,
@@ -948,49 +1028,49 @@ class _CityAsync:
     ) -> Json:
         return await self._client._get(
             f"/city/{_seg(name)}/nearby",
-            {"romanized": romanized, "format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "radius": radius, "unit": unit, "country": country, "state": state, "type": type, "grain": grain, "aliases": aliases, "hierarchy": hierarchy, "ambiguity": ambiguity, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "page": page, "cursor": cursor, "deep": deep, "lang": lang},
+            {"format": _city_format(format), "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "radius": radius, "unit": unit, "country": country, "state": state, "type": type, "level": level if level is not None else grain, "aliases": aliases, "ambiguity": ambiguity, "limit": limit, "min_population": min_population, "max_population": max_population, "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang},
         )
 
 
     async def list(
         self, *, country: Optional[str] = None, state: Optional[str] = None,
-        type: Optional[str] = None, grain: Optional[str] = None,
+        type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None,
         hierarchy: bool = False, limit: Optional[int] = None,
         min_population: Optional[int] = None, max_population: Optional[int] = None,
         countries: Optional[Union[str, Sequence[str]]] = None, exclude_countries: Optional[Union[str, Sequence[str]]] = None, timezones: Optional[Union[str, Sequence[str]]] = None, min_elevation: Optional[float] = None, max_elevation: Optional[float] = None, bbox: Optional[str] = None,
         sort: Optional[str] = None, cursor: Optional[str] = None, deep: bool = False, romanized: bool = False, lang: Optional[str] = None,
     ) -> Json:
-        return await self._client._get("/city", {"romanized": romanized, "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "browse": True, "country": country, "state": state,
-            "type": type, "grain": grain, "hierarchy": hierarchy, "limit": limit,
+        return await self._client._get("/city", {"countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "country": country, "state": state,
+            "type": type, "level": level if level is not None else grain, "limit": limit,
             "min_population": min_population, "max_population": max_population,
             "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang})
 
     async def nearby_coordinates(
         self, lat: float, lon: float, *, radius: Optional[float] = None,
         unit: Optional[str] = None, country: Optional[str] = None, state: Optional[str] = None,
-        type: Optional[str] = None, grain: Optional[str] = None,
+        type: Optional[str] = None, level: Optional[str] = None, grain: Optional[str] = None,
         hierarchy: bool = False, limit: Optional[int] = None,
         min_population: Optional[int] = None, max_population: Optional[int] = None,
         countries: Optional[Union[str, Sequence[str]]] = None, exclude_countries: Optional[Union[str, Sequence[str]]] = None, timezones: Optional[Union[str, Sequence[str]]] = None, min_elevation: Optional[float] = None, max_elevation: Optional[float] = None, bbox: Optional[str] = None,
         sort: Optional[str] = None, cursor: Optional[str] = None, deep: bool = False, romanized: bool = False, lang: Optional[str] = None,
     ) -> Json:
-        return await self._client._get("/city", {"romanized": romanized, "countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "lat": lat, "lon": lon, "nearby": True,
+        return await self._client._get("/city", {"countries": _city_csv(countries), "exclude_countries": _city_csv(exclude_countries), "timezones": _city_csv(timezones), "min_elevation": min_elevation, "max_elevation": max_elevation, "lat": lat, "lon": lon, "nearby": True,
             "radius": radius, "unit": unit, "country": country, "state": state,
-            "type": type, "grain": grain, "hierarchy": hierarchy, "limit": limit,
+            "type": type, "level": level if level is not None else grain, "limit": limit,
             "min_population": min_population, "max_population": max_population,
             "bbox": bbox, "sort": sort, "cursor": cursor, "deep": deep, "lang": lang})
 
     async def children(self, id: str, *, limit: Optional[int] = None, cursor: Optional[str] = None, romanized: bool = False, hierarchy: bool = False, deep: bool = False, lang: Optional[str] = None) -> Json:
         """Return reviewed children as a canonical list. Relationship coverage is partial."""
-        return await self._client._get(f"/city/id/{_seg(id)}/children", {"limit": limit, "cursor": cursor, "romanized": romanized, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return await self._client._get(f"/city/id/{_seg(id)}/children", {"limit": limit, "cursor": cursor, "deep": deep, "lang": lang})
 
     async def ancestors(self, id: str, *, romanized: bool = False, hierarchy: bool = False, deep: bool = False, lang: Optional[str] = None) -> Json:
         """Return reviewed ancestors as a canonical list. Relationship coverage is partial."""
-        return await self._client._get(f"/city/id/{_seg(id)}/ancestors", {"romanized": romanized, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return await self._client._get(f"/city/id/{_seg(id)}/ancestors", {"deep": deep, "lang": lang})
 
     async def siblings(self, id: str, *, limit: Optional[int] = None, cursor: Optional[str] = None, romanized: bool = False, hierarchy: bool = False, deep: bool = False, lang: Optional[str] = None) -> Json:
         """Return reviewed siblings as a canonical list. Relationship coverage is partial."""
-        return await self._client._get(f"/city/id/{_seg(id)}/siblings", {"limit": limit, "cursor": cursor, "romanized": romanized, "hierarchy": hierarchy, "deep": deep, "lang": lang})
+        return await self._client._get(f"/city/id/{_seg(id)}/siblings", {"limit": limit, "cursor": cursor, "deep": deep, "lang": lang})
 
     async def distance(self, from_id: str, to_id: str) -> Json:
         """Great-circle distance between stored centers. Unknown coordinates yield null."""
@@ -1064,7 +1144,7 @@ class _EmojiAsync:
         """Extract complete emoji sequences. Positions are UTF-16 code units; end is exclusive."""
         return await self._client._get("/emoji/parse", {"text": text, "deep": deep, "lang": lang})
 
-    async def convert(self, text: str, *, direction: str, shortcode_source: str) -> Json:
+    async def convert(self, text: str, *, direction: str, shortcode_source: str = "cldr") -> Json:
         """Convert complete sequences; unresolved codes stay literal. Offsets refer to input UTF-16."""
         return await self._client._get("/emoji/convert", {"text": text, "direction": direction, "shortcode_source": shortcode_source})
 
@@ -1112,32 +1192,32 @@ class _TimeSync:
     def __init__(self, client: ParseAPI):
         self._client = client
 
-    def __call__(self, timezone: Optional[str] = None, *, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None, ip: Optional[str] = None, city: Optional[str] = None, country: Optional[str] = None, state: Optional[str] = None, iata: Optional[str] = None, icao: Optional[str] = None, unlocode: Optional[str] = None, address: Optional[str] = None) -> Json:
-        """Current local time, UTC by default. With to or targets, offsetless at is source wall time.
+    def __call__(self, timezone: Optional[str] = None, *, datetime: Optional[str] = None, at: Optional[str] = None, to: Optional[Union[str, Sequence[str]]] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None, ip: Optional[str] = None, city: Optional[str] = None, country: Optional[str] = None, state: Optional[str] = None, iata: Optional[str] = None, icao: Optional[str] = None, unlocode: Optional[str] = None, address: Optional[str] = None) -> Json:
+        """Current local time, UTC by default. With to, an offsetless datetime is source wall time.
         disambiguation selects compatible (default), earlier, later, or reject at clock changes.
         Explicit offsets select the instant directly."""
         source = _time_source(timezone, ip=ip, city=city, country=country, state=state, iata=iata, icao=icao, unlocode=unlocode, address=address)
         path = _time_path(timezone)
-        return self._client._get(path, {**source, "at": at, "to": to, "deep": deep, "lang": lang, "disambiguation": disambiguation, "targets": _time_targets(targets, to)})
+        return self._client._get(path, {**source, "datetime": datetime if datetime is not None else at, "to": _time_targets(targets, to), "deep": deep, "lang": lang, "disambiguation": disambiguation})
 
-    def at(self, lat: float, lon: float, *, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None) -> Json:
-        return self._client._get("/time", {"lat": lat, "lon": lon, "at": at, "to": to, "deep": deep, "lang": lang, "disambiguation": disambiguation, "targets": _time_targets(targets, to)})
+    def at(self, lat: float, lon: float, *, datetime: Optional[str] = None, at: Optional[str] = None, to: Optional[Union[str, Sequence[str]]] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None) -> Json:
+        return self._client._get("/time", {"lat": lat, "lon": lon, "datetime": datetime if datetime is not None else at, "to": _time_targets(targets, to), "deep": deep, "lang": lang, "disambiguation": disambiguation})
 
 
-    def zones(self, query: Optional[str] = None, *, country: Optional[str] = None, area: Optional[str] = None, offset: Optional[str] = None, abbreviation: Optional[str] = None, dst: Optional[bool] = None, observes_dst: Optional[bool] = None, at: Optional[str] = None, details: bool = False, sort: Optional[str] = None) -> Json:
+    def zones(self, query: Optional[str] = None, *, country: Optional[str] = None, area: Optional[str] = None, offset: Optional[str] = None, abbreviation: Optional[str] = None, dst: Optional[bool] = None, observes_dst: Optional[bool] = None, datetime: Optional[str] = None, at: Optional[str] = None, details: bool = False, sort: Optional[str] = None) -> Json:
         """Search serving timezone IDs. Omit query to list all."""
-        return self._client._get("/time/zones", {"q": query, "country": country, "area": area, "offset": offset, "abbreviation": abbreviation, "dst": None if dst is None else str(dst).lower(), "observes_dst": None if observes_dst is None else str(observes_dst).lower(), "at": at, "details": details, "sort": sort})
+        return self._client._get("/time/zones", {"q": query, "country": country, "area": area, "offset": offset, "abbreviation": abbreviation, "dst": None if dst is None else str(dst).lower(), "observes_dst": None if observes_dst is None else str(observes_dst).lower(), "datetime": datetime if datetime is not None else at, "details": details, "sort": sort})
 
 
 class _TimezoneSync:
     def __init__(self, client: ParseAPI):
         self._client = client
 
-    def __call__(self, id: str, *, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
-        return self._client._get(f"/timezone/{_seg(id)}", {"at": at, "to": to, "deep": deep, "lang": lang})
+    def __call__(self, id: str, *, datetime: Optional[str] = None, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        return self._client._get(f"/timezone/{_seg(id)}", {"datetime": datetime if datetime is not None else at, "to": to, "deep": deep, "lang": lang})
 
-    def at(self, lat: float, lon: float, *, at: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
-        return self._client._get("/timezone", {"lat": lat, "lon": lon, "at": at, "deep": deep, "lang": lang})
+    def at(self, lat: float, lon: float, *, datetime: Optional[str] = None, at: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        return self._client._get("/timezone", {"lat": lat, "lon": lon, "datetime": datetime if datetime is not None else at, "deep": deep, "lang": lang})
 
 
 class _AddressSync:
@@ -1160,32 +1240,32 @@ class _TimeAsync:
     def __init__(self, client: AsyncParseAPI):
         self._client = client
 
-    async def __call__(self, timezone: Optional[str] = None, *, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None, ip: Optional[str] = None, city: Optional[str] = None, country: Optional[str] = None, state: Optional[str] = None, iata: Optional[str] = None, icao: Optional[str] = None, unlocode: Optional[str] = None, address: Optional[str] = None) -> Json:
-        """Current local time, UTC by default. With to or targets, offsetless at is source wall time.
+    async def __call__(self, timezone: Optional[str] = None, *, datetime: Optional[str] = None, at: Optional[str] = None, to: Optional[Union[str, Sequence[str]]] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None, ip: Optional[str] = None, city: Optional[str] = None, country: Optional[str] = None, state: Optional[str] = None, iata: Optional[str] = None, icao: Optional[str] = None, unlocode: Optional[str] = None, address: Optional[str] = None) -> Json:
+        """Current local time, UTC by default. With to, an offsetless datetime is source wall time.
         disambiguation selects compatible (default), earlier, later, or reject at clock changes.
         Explicit offsets select the instant directly."""
         source = _time_source(timezone, ip=ip, city=city, country=country, state=state, iata=iata, icao=icao, unlocode=unlocode, address=address)
         path = _time_path(timezone)
-        return await self._client._get(path, {**source, "at": at, "to": to, "deep": deep, "lang": lang, "disambiguation": disambiguation, "targets": _time_targets(targets, to)})
+        return await self._client._get(path, {**source, "datetime": datetime if datetime is not None else at, "to": _time_targets(targets, to), "deep": deep, "lang": lang, "disambiguation": disambiguation})
 
-    async def at(self, lat: float, lon: float, *, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None) -> Json:
-        return await self._client._get("/time", {"lat": lat, "lon": lon, "at": at, "to": to, "deep": deep, "lang": lang, "disambiguation": disambiguation, "targets": _time_targets(targets, to)})
+    async def at(self, lat: float, lon: float, *, datetime: Optional[str] = None, at: Optional[str] = None, to: Optional[Union[str, Sequence[str]]] = None, deep: bool = False, lang: Optional[str] = None, disambiguation: Optional[str] = None, targets: Optional[list[str]] = None) -> Json:
+        return await self._client._get("/time", {"lat": lat, "lon": lon, "datetime": datetime if datetime is not None else at, "to": _time_targets(targets, to), "deep": deep, "lang": lang, "disambiguation": disambiguation})
 
 
-    async def zones(self, query: Optional[str] = None, *, country: Optional[str] = None, area: Optional[str] = None, offset: Optional[str] = None, abbreviation: Optional[str] = None, dst: Optional[bool] = None, observes_dst: Optional[bool] = None, at: Optional[str] = None, details: bool = False, sort: Optional[str] = None) -> Json:
+    async def zones(self, query: Optional[str] = None, *, country: Optional[str] = None, area: Optional[str] = None, offset: Optional[str] = None, abbreviation: Optional[str] = None, dst: Optional[bool] = None, observes_dst: Optional[bool] = None, datetime: Optional[str] = None, at: Optional[str] = None, details: bool = False, sort: Optional[str] = None) -> Json:
         """Search serving timezone IDs. Omit query to list all."""
-        return await self._client._get("/time/zones", {"q": query, "country": country, "area": area, "offset": offset, "abbreviation": abbreviation, "dst": None if dst is None else str(dst).lower(), "observes_dst": None if observes_dst is None else str(observes_dst).lower(), "at": at, "details": details, "sort": sort})
+        return await self._client._get("/time/zones", {"q": query, "country": country, "area": area, "offset": offset, "abbreviation": abbreviation, "dst": None if dst is None else str(dst).lower(), "observes_dst": None if observes_dst is None else str(observes_dst).lower(), "datetime": datetime if datetime is not None else at, "details": details, "sort": sort})
 
 
 class _TimezoneAsync:
     def __init__(self, client: AsyncParseAPI):
         self._client = client
 
-    async def __call__(self, id: str, *, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
-        return await self._client._get(f"/timezone/{_seg(id)}", {"at": at, "to": to, "deep": deep, "lang": lang})
+    async def __call__(self, id: str, *, datetime: Optional[str] = None, at: Optional[str] = None, to: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        return await self._client._get(f"/timezone/{_seg(id)}", {"datetime": datetime if datetime is not None else at, "to": to, "deep": deep, "lang": lang})
 
-    async def at(self, lat: float, lon: float, *, at: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
-        return await self._client._get("/timezone", {"lat": lat, "lon": lon, "at": at, "deep": deep, "lang": lang})
+    async def at(self, lat: float, lon: float, *, datetime: Optional[str] = None, at: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        return await self._client._get("/timezone", {"lat": lat, "lon": lon, "datetime": datetime if datetime is not None else at, "deep": deep, "lang": lang})
 
 
 class _AddressAsync:
@@ -1210,11 +1290,14 @@ class _CompanySync:
         self._number_lookup = lookup
 
     def __call__(self, number: str, *, country: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        """Deprecated. Use company.search() and company.get(id)."""
         return self._number_lookup(self._client, number, country=country, deep=deep, lang=lang)
 
     def id(self, id: str, *, deep: bool = False) -> Json:
-        """Fetch a directory profile by its stable Company ID. Deep adds profile detail."""
+        """Fetch a directory profile by its stable Company ID. Available profile fields are included."""
         return self._client._get(f"/company/id/{_seg(id)}", {"deep": deep})
+
+    get = id
 
     def search(self, *, query: Optional[str] = None, domain: Optional[str] = None,
         ticker: Optional[str] = None, identifier: Optional[str] = None, country: Optional[str] = None,
@@ -1238,11 +1321,14 @@ class _CompanyAsync:
         self._number_lookup = lookup
 
     async def __call__(self, number: str, *, country: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
+        """Deprecated. Use company.search() and company.get(id)."""
         return await self._number_lookup(self._client, number, country=country, deep=deep, lang=lang)
 
     async def id(self, id: str, *, deep: bool = False) -> Json:
-        """Fetch a directory profile by its stable Company ID. Deep adds profile detail."""
+        """Fetch a directory profile by its stable Company ID. Available profile fields are included."""
         return await self._client._get(f"/company/id/{_seg(id)}", {"deep": deep})
+
+    get = id
 
     async def search(self, *, query: Optional[str] = None, domain: Optional[str] = None,
         ticker: Optional[str] = None, identifier: Optional[str] = None, country: Optional[str] = None,
@@ -1277,9 +1363,11 @@ def _time_path(timezone: Optional[str]) -> str:
     return "/time" if timezone is None else f"/time/{_seg(timezone)}"
 
 
-def _time_targets(targets: Optional[list[str]], to: Optional[str]) -> Optional[str]:
+def _time_targets(targets: Optional[list[str]], to: Optional[Union[str, Sequence[str]]]) -> Optional[str]:
     if targets is None:
-        return None
+        if to is None or isinstance(to, str):
+            return to
+        targets, to = list(to), None
     if to is not None or not isinstance(targets, (list, tuple)) or not 1 <= len(targets) <= 10 or any(not isinstance(zone, str) or not zone.strip() or ',' in zone for zone in targets):
         raise ValueError("Time targets requires 1 to 10 timezone IDs and cannot be combined with to.")
     return ','.join(targets)

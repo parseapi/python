@@ -11,7 +11,7 @@ def test_county_routes_aliases_and_canonical_fields(asynchronous):
     listing = {'state': 'ENG', 'country': 'GB', 'counties': [county]}
     def transport(request):
         calls.append(request.url.path)
-        assert request.headers['X-API-Version'] == '2.2.0'
+        assert request.headers['X-API-Version'] == '2.4.0'
         return httpx.Response(200, json=listing if request.url.path.endswith('/counties') else county)
     async def run():
         async with AsyncParseAPI('fixture', transport=httpx.MockTransport(transport)) as client:
