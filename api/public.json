@@ -1,5 +1,10 @@
 {
   "AsyncParseAPI": {
+    "account": {
+      "async": true,
+      "parameters": [],
+      "returns": "Json"
+    },
     "address": {
       "async": true,
       "parameters": [
@@ -1207,6 +1212,28 @@
       ],
       "returns": "Json"
     },
+    "company.cik": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "cik",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "company.domain": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "domain",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
     "company.get": {
       "async": true,
       "parameters": [
@@ -1319,6 +1346,23 @@
       ],
       "returns": "Json"
     },
+    "company.ticker": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "ticker",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "exchange",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "constructor": {
       "async": false,
       "parameters": [
@@ -1386,6 +1430,16 @@
           "type": "Optional[str]"
         }
       ],
+      "returns": "Json"
+    },
+    "continents": {
+      "async": true,
+      "parameters": [],
+      "returns": "Json"
+    },
+    "countries": {
+      "async": true,
+      "parameters": [],
       "returns": "Json"
     },
     "country": {
@@ -1983,6 +2037,60 @@
       ],
       "returns": "Json"
     },
+    "holiday.business_date": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "start_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "business_days",
+          "type": "int"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "weekend",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.calendar": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "year",
+          "type": "int"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "holiday.date": {
       "async": true,
       "parameters": [
@@ -1995,6 +2103,81 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "date",
           "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.month": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "month",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.range": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "from_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "to_date",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.workdays": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "from_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "to_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "weekend",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
         }
       ],
       "returns": "Json"
@@ -2099,6 +2282,17 @@
           "kind": "KEYWORD_ONLY",
           "name": "lang",
           "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "language_detect": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "text",
+          "type": "str"
         }
       ],
       "returns": "Json"
@@ -2338,6 +2532,17 @@
       ],
       "returns": "Json"
     },
+    "preflight": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "input",
+          "type": "Dict[str, Any]"
+        }
+      ],
+      "returns": "Json"
+    },
     "stack": {
       "async": true,
       "parameters": [
@@ -2444,6 +2649,65 @@
           "kind": "KEYWORD_ONLY",
           "name": "lang",
           "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_cancel": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_create": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "input",
+          "type": "Dict[str, Any]"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "request_id",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_get": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_lookup": {
+      "async": true,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "input",
+          "type": "Dict[str, Any]"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "request_id",
+          "type": "str"
         }
       ],
       "returns": "Json"
@@ -2808,6 +3072,11 @@
     }
   },
   "ParseAPI": {
+    "account": {
+      "async": false,
+      "parameters": [],
+      "returns": "Json"
+    },
     "address": {
       "async": false,
       "parameters": [
@@ -4015,6 +4284,28 @@
       ],
       "returns": "Json"
     },
+    "company.cik": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "cik",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "company.domain": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "domain",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
     "company.get": {
       "async": false,
       "parameters": [
@@ -4127,6 +4418,23 @@
       ],
       "returns": "Json"
     },
+    "company.ticker": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "ticker",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "exchange",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "constructor": {
       "async": false,
       "parameters": [
@@ -4194,6 +4502,16 @@
           "type": "Optional[str]"
         }
       ],
+      "returns": "Json"
+    },
+    "continents": {
+      "async": false,
+      "parameters": [],
+      "returns": "Json"
+    },
+    "countries": {
+      "async": false,
+      "parameters": [],
       "returns": "Json"
     },
     "country": {
@@ -4791,6 +5109,60 @@
       ],
       "returns": "Json"
     },
+    "holiday.business_date": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "start_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "business_days",
+          "type": "int"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "weekend",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.calendar": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "year",
+          "type": "int"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
     "holiday.date": {
       "async": false,
       "parameters": [
@@ -4803,6 +5175,81 @@
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "date",
           "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.month": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "month",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.range": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "from_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "to_date",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "holiday.workdays": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "country",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "from_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "to_date",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "weekend",
+          "type": "str"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "region",
+          "type": "Optional[str]"
         }
       ],
       "returns": "Json"
@@ -4907,6 +5354,17 @@
           "kind": "KEYWORD_ONLY",
           "name": "lang",
           "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "language_detect": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "text",
+          "type": "str"
         }
       ],
       "returns": "Json"
@@ -5146,6 +5604,17 @@
       ],
       "returns": "Json"
     },
+    "preflight": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "input",
+          "type": "Dict[str, Any]"
+        }
+      ],
+      "returns": "Json"
+    },
     "stack": {
       "async": false,
       "parameters": [
@@ -5252,6 +5721,65 @@
           "kind": "KEYWORD_ONLY",
           "name": "lang",
           "type": "Optional[str]"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_cancel": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_create": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "input",
+          "type": "Dict[str, Any]"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "request_id",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_get": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        }
+      ],
+      "returns": "Json"
+    },
+    "task_lookup": {
+      "async": false,
+      "parameters": [
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "id",
+          "type": "str"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "input",
+          "type": "Dict[str, Any]"
+        },
+        {
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "request_id",
+          "type": "str"
         }
       ],
       "returns": "Json"

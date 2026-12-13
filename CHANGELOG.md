@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0
+
+Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Postal labels from `city_name_local`. Pass a non-null `city` to City. Read the City key from `city` instead of `id`.
+
 ## 1.14.1
 
 - Use a CI runner that supports the SDK’s Python 3.9 and 3.13 test matrix.

@@ -491,7 +491,7 @@ def test_async_currency_helpers_are_available_through_the_public_client():
             assert (await client.currency("JPY"))["digits"] == 0
             await client.currency.rate("USD", "EUR", date="2026-10-30", amount=0)
         assert calls[0].url.path == "/currency/JPY"
-        assert calls[0].headers["x-api-version"] == "2.4.0"
+        assert calls[0].headers["x-api-version"] == "2.5.0"
         assert str(calls[1].url) == "https://api.parseapi.com/currency/USD/EUR?date=2026-10-30&amount=0"
     asyncio.run(run())
 
@@ -500,3 +500,33 @@ def test_legacy_bin_is_not_a_public_lookup():
     for client_type in (ParseAPI, AsyncParseAPI):
         assert not hasattr(client_type, "bin")
         assert callable(getattr(client_type, "card"))
+
+
+
+def test_directory_calendar_and_tasks():
+    api, calls = make_client(ok())
+    api.company.ticker("ABC", exchange="NYSE")
+    assert calls[-1].url.params["exchange"] == "NYSE"
+    api.holiday.business_date("US", "2026-01-15", -2, "0,6")
+    assert calls[-1].url.params["business_days"] == "-2"
+    api.task_lookup("task_1", {"input": "test"}, "request-123")
+    assert calls[-1].headers["Idempotency-Key"] == "request-123"
+    assert calls[-1].method == "POST"
+    api.language_detect("a" * 9000)
+    assert calls[-1].method == "POST"
+    assert json.loads(calls[-1].content)["text"] == "a" * 9000
+
+
+def test_async_directory_and_tasks():
+    calls = []
+    def record(request):
+        calls.append(request)
+        return httpx.Response(200, json={})
+    async def run():
+        async with AsyncParseAPI("test_key_123", transport=httpx.MockTransport(record)) as api:
+            await api.company.cik("000123")
+            await api.holiday.range("US", "2026-01-01", "2026-01-07")
+            await api.task_cancel("task_1")
+    asyncio.run(run())
+    assert [r.url.path for r in calls] == ["/company/cik/000123", "/holiday/US/range", "/agent/task/task_1/cancel"]
+    assert calls[-1].content == b"{}"

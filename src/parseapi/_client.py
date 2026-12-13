@@ -12,8 +12,8 @@ from urllib.parse import quote
 import httpx
 from .city import CityAmbiguityCandidate, city_error_candidates
 
-VERSION = "1.14.1"
-_API_VERSION = "2.4.0"
+VERSION = "1.15.0"
+_API_VERSION = "2.5.0"
 DEFAULT_BASE_URL = "https://api.parseapi.com"
 DEFAULT_TIMEOUT = 10.0
 DEFAULT_RETRIES = 2
@@ -110,16 +110,22 @@ def _error_from(response: httpx.Response) -> ParseAPIError:
         if error.code == "ambiguous_postal" and isinstance(body.get("countries"), list):
             error.countries = [c for c in body["countries"] if isinstance(c, str) and re.fullmatch(r"[A-Z]{2}", c)]
         elif error.code == "ambiguous_city" and isinstance(rows, list):
-            error.matches = [{k: v for k, v in row.items() if k != "object"} for row in city_error_candidates(rows) or []]
+            error.matches = []
+            for row in rows[:2]:
+                if not isinstance(row, dict):
+                    continue
+                key = "city" if "city" in row else "id"
+                for choice in city_error_candidates([{**row, "id": row.get(key)}]) or []:
+                    error.matches.append({"city" if k == "id" else k: v for k, v in choice.items() if k != "object"})
         elif isinstance(rows, list) and error.code in _MATCH_FIELDS:
-            keys = _MATCH_FIELDS[error.code]
             choices = rows[:2] if error.code == "ambiguous_company" else rows
             nullable = {"ambiguous_state": "type", "ambiguous_county": "state"}.get(error.code)
             error.matches = []
             for row in choices:
+                keys = ("company", "name") if error.code == "ambiguous_company" and isinstance(row, dict) and "company" in row else _MATCH_FIELDS[error.code]
                 if isinstance(row, dict) and all(key in row and (isinstance(row[key], str) or
                         (key == nullable and row[key] is None)) for key in keys):
-                    error.matches.append({key: row[key] for key in keys})
+                    error.matches.append({"company" if key == "id" else key: row[key] for key in keys})
     return error
 
 
@@ -294,8 +300,35 @@ class ParseAPI:
     def __exit__(self, *exc: Any) -> None:
         self.close()
 
+    def continents(self) -> Json:
+        return self._get("/continent")
+
+    def countries(self) -> Json:
+        return self._get("/country")
+
+    def account(self) -> Json:
+        return self._get("/account")
+
+    def language_detect(self, text: str) -> Json:
+        return self._get("/language/detect", {"text": text})
+
+    def preflight(self, input: Dict[str, Any]) -> Json:
+        return self._get("/agent/preflight", json=input)
+
+    def task_create(self, input: Dict[str, Any], request_id: str) -> Json:
+        return self._get("/agent/task", headers={"Idempotency-Key": request_id}, json=input)
+
+    def task_get(self, id: str) -> Json:
+        return self._get(f"/agent/task/{_seg(id)}")
+
+    def task_cancel(self, id: str) -> Json:
+        return self._get(f"/agent/task/{_seg(id)}/cancel", json={})
+
+    def task_lookup(self, id: str, input: Dict[str, Any], request_id: str) -> Json:
+        return self._get(f"/agent/task/{_seg(id)}/lookup", headers={"Idempotency-Key": request_id}, json=input)
+
     def _get(self, path: str, params: Optional[Dict[str, Any]] = None, headers: Optional[Dict[str, str]] = None, *, json: Optional[Dict[str, Any]] = None) -> Json:
-        if json is None and path in ('/email/verify', '/emoji/parse', '/emoji/convert', '/useragent'):
+        if json is None and path in ('/language/detect', '/email/verify', '/emoji/parse', '/emoji/convert', '/useragent'):
             field = {'/email/verify': 'email', '/useragent': 'ua'}.get(path, 'text')
             value = (params or {}).get(field)
             try:
@@ -305,7 +338,7 @@ class ParseAPI:
             if use_body:
                 json = {field: value}
                 params = {key: item for key, item in (params or {}).items() if key != field}
-        retries = self._config.retries if self._config.retries is not None else _default_retries(path, params)
+        retries = 0 if path.startswith("/agent/task") else self._config.retries if self._config.retries is not None else _default_retries(path, params)
         attempt = 0
         while True:
             try:
@@ -653,6 +686,21 @@ class _HolidaySync:
     def __call__(self, country: str, *, year: Optional[int] = None) -> Json:
         return self._client._get(f"/holiday/{_seg(country)}", {"year": year})
 
+    def calendar(self, country: str, year: int, region: Optional[str] = None) -> Json:
+        return self._client._get(f"/holiday/{_seg(country)}/calendar", {"year": year, "region": region})
+
+    def range(self, country: str, from_date: str, to_date: str, region: Optional[str] = None) -> Json:
+        return self._client._get(f"/holiday/{_seg(country)}/range", {"from": from_date, "to": to_date, "region": region})
+
+    def workdays(self, country: str, from_date: str, to_date: str, weekend: str, region: Optional[str] = None) -> Json:
+        return self._client._get(f"/holiday/{_seg(country)}/workdays", {"from": from_date, "to": to_date, "weekend": weekend, "region": region})
+
+    def business_date(self, country: str, start_date: str, business_days: int, weekend: str, region: Optional[str] = None) -> Json:
+        return self._client._get(f"/holiday/{_seg(country)}/business-date", {"start_date": start_date, "business_days": business_days, "weekend": weekend, "region": region})
+
+    def month(self, country: str, month: str) -> Json:
+        return self._client._get(f"/holiday/{_seg(country)}/{_seg(month)}")
+
     def date(self, country: str, date: str) -> Json:
         return self._client._get(f"/holiday/{_seg(country)}/{_seg(date)}")
 
@@ -752,12 +800,39 @@ class AsyncParseAPI:
     async def __aexit__(self, *exc: Any) -> None:
         await self.close()
 
+    async def continents(self) -> Json:
+        return await self._get("/continent")
+
+    async def countries(self) -> Json:
+        return await self._get("/country")
+
+    async def account(self) -> Json:
+        return await self._get("/account")
+
+    async def language_detect(self, text: str) -> Json:
+        return await self._get("/language/detect", {"text": text})
+
+    async def preflight(self, input: Dict[str, Any]) -> Json:
+        return await self._get("/agent/preflight", json=input)
+
+    async def task_create(self, input: Dict[str, Any], request_id: str) -> Json:
+        return await self._get("/agent/task", headers={"Idempotency-Key": request_id}, json=input)
+
+    async def task_get(self, id: str) -> Json:
+        return await self._get(f"/agent/task/{_seg(id)}")
+
+    async def task_cancel(self, id: str) -> Json:
+        return await self._get(f"/agent/task/{_seg(id)}/cancel", json={})
+
+    async def task_lookup(self, id: str, input: Dict[str, Any], request_id: str) -> Json:
+        return await self._get(f"/agent/task/{_seg(id)}/lookup", headers={"Idempotency-Key": request_id}, json=input)
+
     async def _get(
         self, path: str, params: Optional[Dict[str, Any]] = None, headers: Optional[Dict[str, str]] = None, *, json: Optional[Dict[str, Any]] = None
     ) -> Json:
         import asyncio
 
-        if json is None and path in ('/email/verify', '/emoji/parse', '/emoji/convert', '/useragent'):
+        if json is None and path in ('/language/detect', '/email/verify', '/emoji/parse', '/emoji/convert', '/useragent'):
             field = {'/email/verify': 'email', '/useragent': 'ua'}.get(path, 'text')
             value = (params or {}).get(field)
             try:
@@ -767,7 +842,7 @@ class AsyncParseAPI:
             if use_body:
                 json = {field: value}
                 params = {key: item for key, item in (params or {}).items() if key != field}
-        retries = self._config.retries if self._config.retries is not None else _default_retries(path, params)
+        retries = 0 if path.startswith("/agent/task") else self._config.retries if self._config.retries is not None else _default_retries(path, params)
         attempt = 0
         while True:
             try:
@@ -1115,6 +1190,21 @@ class _HolidayAsync:
     async def __call__(self, country: str, *, year: Optional[int] = None) -> Json:
         return await self._client._get(f"/holiday/{_seg(country)}", {"year": year})
 
+    async def calendar(self, country: str, year: int, region: Optional[str] = None) -> Json:
+        return await self._client._get(f"/holiday/{_seg(country)}/calendar", {"year": year, "region": region})
+
+    async def range(self, country: str, from_date: str, to_date: str, region: Optional[str] = None) -> Json:
+        return await self._client._get(f"/holiday/{_seg(country)}/range", {"from": from_date, "to": to_date, "region": region})
+
+    async def workdays(self, country: str, from_date: str, to_date: str, weekend: str, region: Optional[str] = None) -> Json:
+        return await self._client._get(f"/holiday/{_seg(country)}/workdays", {"from": from_date, "to": to_date, "weekend": weekend, "region": region})
+
+    async def business_date(self, country: str, start_date: str, business_days: int, weekend: str, region: Optional[str] = None) -> Json:
+        return await self._client._get(f"/holiday/{_seg(country)}/business-date", {"start_date": start_date, "business_days": business_days, "weekend": weekend, "region": region})
+
+    async def month(self, country: str, month: str) -> Json:
+        return await self._client._get(f"/holiday/{_seg(country)}/{_seg(month)}")
+
     async def date(self, country: str, date: str) -> Json:
         return await self._client._get(f"/holiday/{_seg(country)}/{_seg(date)}")
 
@@ -1293,6 +1383,15 @@ class _CompanySync:
         """Deprecated. Use company.search() and company.get(id)."""
         return self._number_lookup(self._client, number, country=country, deep=deep, lang=lang)
 
+    def domain(self, domain: str) -> Json:
+        return self._client._get(f"/company/domain/{_seg(domain)}")
+
+    def ticker(self, ticker: str, exchange: Optional[str] = None) -> Json:
+        return self._client._get(f"/company/ticker/{_seg(ticker)}", {"exchange": exchange})
+
+    def cik(self, cik: str) -> Json:
+        return self._client._get(f"/company/cik/{_seg(cik)}")
+
     def id(self, id: str, *, deep: bool = False) -> Json:
         """Fetch a directory profile by its stable Company ID. Available profile fields are included."""
         return self._client._get(f"/company/id/{_seg(id)}", {"deep": deep})
@@ -1323,6 +1422,15 @@ class _CompanyAsync:
     async def __call__(self, number: str, *, country: Optional[str] = None, deep: bool = False, lang: Optional[str] = None) -> Json:
         """Deprecated. Use company.search() and company.get(id)."""
         return await self._number_lookup(self._client, number, country=country, deep=deep, lang=lang)
+
+    async def domain(self, domain: str) -> Json:
+        return await self._client._get(f"/company/domain/{_seg(domain)}")
+
+    async def ticker(self, ticker: str, exchange: Optional[str] = None) -> Json:
+        return await self._client._get(f"/company/ticker/{_seg(ticker)}", {"exchange": exchange})
+
+    async def cik(self, cik: str) -> Json:
+        return await self._client._get(f"/company/cik/{_seg(cik)}")
 
     async def id(self, id: str, *, deep: bool = False) -> Json:
         """Fetch a directory profile by its stable Company ID. Available profile fields are included."""

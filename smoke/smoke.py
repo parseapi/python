@@ -59,7 +59,7 @@ expect_ok("district", lambda: parse.district("37081"), lambda r: None if "Guilfo
 expect_ok("city", lambda: parse.city("charlotte", country="US"), lambda r: None if r["name"] == "Charlotte" and str(r.get("id", "")).startswith("city_") else "wrong city")
 expect_ok(
     "city.id",
-    lambda: parse.city.id(parse.city("charlotte", country="US")["id"]),
+    lambda: parse.city.id(parse.city("charlotte", country="US")["city"]),
     lambda r: None if r["name"] == "Charlotte" else "wrong city",
 )
 expect_ok("city.search", lambda: parse.city.search("char", country="US", limit=5), lambda r: None if r["cities"] else "empty")

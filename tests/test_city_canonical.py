@@ -156,20 +156,20 @@ def test_selected_city_neighbors_and_default_dictionary():
     with ParseAPI("test", transport=httpx.MockTransport(respond)) as client:
         with pytest.raises(ParseAPIError) as caught:
             client.city("Portland")
-        assert caught.value.matches == [{"id": "city_ybw9xzwp7qrq", "state": "OR"}]
-        client.city.nearby_id(caught.value.matches[0]["id"], limit=1)
+        assert caught.value.matches == [{"city": "city_ybw9xzwp7qrq", "state": "OR"}]
+        client.city.nearby_id(caught.value.matches[0]["city"], limit=1)
         client.emoji.convert("👍", direction="to_shortcodes")
 
     async def run():
         async with AsyncParseAPI("test", transport=httpx.MockTransport(respond)) as client:
             with pytest.raises(ParseAPIError) as caught:
                 await client.city("Portland")
-            await client.city.nearby_id(caught.value.matches[0]["id"], limit=1)
+            await client.city.nearby_id(caught.value.matches[0]["city"], limit=1)
             await client.emoji.convert("👍", direction="to_shortcodes")
 
     asyncio.run(run())
     for group in (calls[:3], calls[3:]):
-        assert [r.headers["X-API-Version"] for r in group] == ["2.4.0", "2.4.0", "2.4.0"]
+        assert [r.headers["X-API-Version"] for r in group] == ["2.5.0", "2.5.0", "2.5.0"]
         assert group[1].url.path == "/city/id/city_ybw9xzwp7qrq/nearby"
         assert group[1].url.params["limit"] == "1"
         assert group[2].url.params["shortcode_source"] == "cldr"
@@ -181,7 +181,7 @@ def test_resource_specific_lookup_choices():
     import pytest
 
     cases = [
-        ({'code': 'ambiguous_company', 'matches': [{'id': 'co_4qjm36kuqrnn', 'name': 'TEEKAY CORP LTD'}]}, "id", "co_4qjm36kuqrnn"),
+        ({'code': 'ambiguous_company', 'matches': [{'id': 'co_4qjm36kuqrnn', 'name': 'TEEKAY CORP LTD'}]}, "company", "co_4qjm36kuqrnn"),
         ({'code': 'ambiguous_state', 'matches': [{'country': 'AR', 'state': 'F', 'name': 'La Rioja', 'type': None}]}, "state", "F"),
         ({'code': 'ambiguous_county', 'matches': [{'country': 'US', 'state': None, 'county': '01129', 'name': 'Washington County'}]}, "county", "01129"),
         ({'code': 'ambiguous_emoji', 'matches': [{'emoji': '#️⃣', 'name': 'Keycap: #'}]}, "emoji", "#️⃣"),
