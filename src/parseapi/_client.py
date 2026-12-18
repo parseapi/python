@@ -135,7 +135,7 @@ def _clean(params: Dict[str, Any]) -> Dict[str, Any]:
 
 def _default_retries(path: str, params: Optional[Dict[str, Any]]) -> int:
     product = path.split("/")[1]
-    metered = path == "/email/verify" or product in {"carrier", "caller", "hlr", "litigator", "reassigned"}
+    metered = path == "/email/verify" or product in {"carrier", "caller", "hlr"}
     metered = metered or (product in {"email", "vat", "address"} and (params or {}).get("deep") is True)
     return 0 if metered else DEFAULT_RETRIES
 
