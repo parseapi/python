@@ -6,7 +6,7 @@ Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Pos
 
 ## 1.14.1
 
-- Use a CI runner that supports the SDK’s Python 3.9 and 3.13 test matrix.
+- The SDK test suite runs on Python 3.9 and 3.13.
 - The SDK continues to select HTTP API 2.4.0.
 
 ## 1.14.0
@@ -26,7 +26,7 @@ Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Pos
 
 - Select API `2.1.0` through the existing client factory. Requested profile detail uses natural field homes instead of a response `.deep` bag.
 - **Breaking field-read migration:** update existing `.deep` reads, User-Agent identity objects and Postal/Weather detail reads with your application code. This minor version changes existing field reads; upgrade the SDK and application code together.
-- Use explicit Email verification; Carrier/HLR return their complete selected result. Preserve recorded Form/Bulk contracts and earlier saved results.
+- Request email verification separately. Carrier and HLR lookups return the full result for the selected check. Existing Form and Bulk integrations and saved results are unchanged.
 - Time success returns a compact matched `location`; ambiguity choices remain explicit. Omit unused `resolution`, City match `source`/`edit_distance`, and Holiday JSON calendar fingerprints. Update readers that relied on those removed fields.
 - Keep optional fields absent when unrequested/unavailable and preserve `null`, `false` and `0`. See the API 2.1 upgrade section in the README.
 
@@ -61,7 +61,7 @@ Select HTTP API 2.5.0. Read IP and Postal labels from `city_name` and native Pos
 - Add Bank diagnostics, POST requests, requirements and explicit US ACH helpers; Card Core and optional Deep; Provider; Industry; and Vehicle.
 - Preserve published IBAN, BIN, NPI, NAICS and VIN methods and response types alongside the new names.
 - Respect long Retry-After responses without retrying early and expose the raw header as optional error metadata.
-- Retain released Time, Tariff, Postal and Elevation behavior. Expanded Company directory changes are deferred.
+- Time, Tariff, Postal and Elevation lookups are unchanged.
 
 ## 1.7.0 - 2026-09-24
 
@@ -75,7 +75,7 @@ Adds Time location inputs and explicit ambiguity candidates, filtered timezone d
 
 Adds Australian Postal suburb choices while preserving null, empty, and ambiguous results. Existing calls, compact nearby/distance responses, and API contract `2.0.0` remain unchanged.
 
-## 1.3.0 - Unreleased
+## 1.3.0
 
 Adds Stack site inventory lookup with eight technology category arrays, nullable versions, and explicit page coverage. Stack uses a 35-second default attempt timeout while explicit caller settings remain honored. Existing calls and API contract `2.0.0` remain unchanged.
 
