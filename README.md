@@ -6,10 +6,21 @@ Validate email addresses, format phone numbers, look up locations and identify d
 
 [Setup](https://parseapi.com/integrate/python) | [Examples](#calls) | [API reference](https://parseapi.com/docs) | [Upgrades](#api-versions)
 
+## HTTP 2.6.0
+
+This release selects HTTP 2.6.0. For a hostname such as `mail.google.com`, the Domain lookup returns `google.com` and the subdomain `mail`. Registration details can be null. Keep your original hostname if you need to match a result to your input. Holiday calendar JSON no longer includes source lists on date relationships.
+
+Use the `registered` field for the verdict. Only read the registrar when details are available.
+
+```python
+(result.get("registration") or {}).get("registrar")
+```
+
+
 ## Install
 
 ```bash
-pip install parseapi==1.15.0
+pip install parseapi==1.16.0
 ```
 
 Use Python 3.9 or later. Set `PARSEAPI_KEY` to your [secret API key](https://parseapi.com/dashboard/keys).
@@ -83,7 +94,7 @@ The recipe requests one candidate page, one explicitly chosen profile, plus a se
 
 Discovery example: `parse.company.search(country="US", industry="0700", industry_type="sic")`
 
-Pass `industry` as a four-digit SIC string such as `0700` to preserve leading zeros. With API 2.5, `industry_type` is optional. If supplied, it must be `sic` and requires `industry`. Country-only discovery is also supported. Filters intersect and may narrow an existing selector. Country matches the profile country, not a headquarters or operating-presence claim. Unknown values do not match a requested filter. Filter-only candidates use `match.field: "filters"` and `match.value: null`; reuse the same filters and limit with a returned cursor.
+Pass `industry` as a four-digit SIC string such as `0700` to preserve leading zeros. With API 2.6, `industry_type` is optional. If supplied, it must be `sic` and requires `industry`. Country-only discovery is also supported. Filters intersect and may narrow an existing selector. Country matches the profile country, not a headquarters or operating-presence claim. Unknown values do not match a requested filter. Filter-only candidates use `match.field: "filters"` and `match.value: null`; reuse the same filters and limit with a returned cursor.
 
 ## ISO identifiers
 
@@ -167,7 +178,7 @@ Responses are plain dicts, exactly the JSON the API returns. `country.states("US
 
 DNS uses pooled requests on every plan. Omit `type` to check A, AAAA, CNAME, MX, NS, TXT, SOA, CAA, SRV and PTR. Records contain `name`, `type`, `ttl` in seconds and a DNS presentation `value`. TXT values retain quoting and chunk boundaries. A selected question can include its CNAME chain. Empty records mean no records. Lookup failures remain errors.
 
-## More lookups in 2.5
+## More lookups in 2.6
 
 - `continents`, `countries`, `account` list continents, list countries and read account usage.
 - `company.domain`, `company.ticker`, `company.cik` return a Company profile. Keep CIK as text to preserve leading zeros. Supply an exchange for ambiguous tickers.
@@ -290,7 +301,7 @@ Each lookup automatically returns the fields included in your plan. Use the expl
 | Operation | Included data and explicit checks |
 |---|---|
 | IP | Richer IP fields included with a paid plan. No separate check meter. |
-| Domain | Registration dates, registrar, status and DNSSEC, included with a paid plan. Use `dns` for DNS records and `mx` for mail routing. |
+| Domain | Every plan includes available registration details. Use `dns` for DNS records and `mx` for mail routing. |
 | Email | Basic validation is separate. Call the explicit verification method for a metered mailbox check. |
 | Phone | The validation response includes available numbering-plan context. |
 | Time, Date, Emoji, Point | Eligible detail is included in the lookup. |
@@ -500,7 +511,7 @@ IP paid Deep includes supported approximate location, `state_name`, `postal`, `l
 
 ## API versions
 
-This SDK sends `X-API-Version: 2.5.0` on lookups and retries. Existing installations keep the version their installed SDK selects.
+This SDK sends `X-API-Version: 2.6.0` on lookups and retries. Existing installations keep the version their installed SDK selects.
 
 State and County use `iso_code` for the full ISO 3166-2 code of the exact returned place, including County items in State lists. A null means unassigned or unknown. National `state` and `county` identifiers are unchanged. Update State readers from `iso_subdivision` to `iso_code`. Responses keep the server's keys without adding legacy duplicates.
 
@@ -516,13 +527,13 @@ The package owns its supported API version. For direct HTTP integrations, an exp
 
 ### Follow an IP to its city
 
-In HTTP 2.5.0, an IP result with city detail includes `city_name` for display and `city` for lookup. Pass a non-null `city` directly to the City lookup. The City response returns the same key in `city` and the display name in `name`. When only the name is known, `city` is null. Free keyed IP lookups omit both fields. HTTP 2.4.0 callers continue to receive the IP label in `city` and the City key in `id`.
+In HTTP 2.6.0, an IP result with city detail includes `city_name` for display and `city` for lookup. Pass a non-null `city` directly to the City lookup. The City response returns the same key in `city` and the display name in `name`. When only the name is known, `city` is null. Free keyed IP lookups omit both fields. HTTP 2.4.0 callers continue to receive the IP label in `city` and the City key in `id`.
 
-In 2.5, Address, Carrier and company addresses also use `city_name` for display and `city` for lookup. Carrier describes the number's rate center. A null key means there is no verified link. Point uses `nearest.city`, Time uses `location.city`, and capitals and county seats use `capital.city` and `seat.city`. City lists use `city` and `parent.city`. Company profiles, search results and lookup choices use `company`. Follow `parent.company` for the parent profile. Earlier clients keep their existing fields.
+In 2.6, Address, Carrier and company addresses also use `city_name` for display and `city` for lookup. Carrier describes the number's rate center. A null key means there is no verified link. Point uses `nearest.city`, Time uses `location.city`, and capitals and county seats use `capital.city` and `seat.city`. City lists use `city` and `parent.city`. Company profiles, search results and lookup choices use `company`. Follow `parent.company` for the parent profile. Earlier clients keep their existing fields.
 
 On an ambiguous lookup, use the selected match's `city` or `company` to fetch the full record.
 
-Postal 2.5 uses the same City key. For example, `/postal/1011AB?country=NL` returns `city: "city_9zs9vgmwsdqp"` and `city_name: "Amsterdam"`. Display `city_name` or its native form, `city_name_local`. A null key means the locality has no verified City link. Nearby results, distance endpoints and Australian locality options also use `city` and `city_name`. In 2.4, Postal uses `city` for the label and `city_local` for its native form.
+Postal 2.6 uses the same City key. For example, `/postal/1011AB?country=NL` returns `city: "city_9zs9vgmwsdqp"` and `city_name: "Amsterdam"`. Display `city_name` or its native form, `city_name_local`. A null key means the locality has no verified City link. Nearby results, distance endpoints and Australian locality options also use `city` and `city_name`. In 2.4, Postal uses `city` for the label and `city_local` for its native form.
 
 ### County migration: HTTP API 2.2
 

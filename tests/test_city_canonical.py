@@ -169,7 +169,7 @@ def test_selected_city_neighbors_and_default_dictionary():
 
     asyncio.run(run())
     for group in (calls[:3], calls[3:]):
-        assert [r.headers["X-API-Version"] for r in group] == ["2.5.0", "2.5.0", "2.5.0"]
+        assert [r.headers["X-API-Version"] for r in group] == ["2.6.0", "2.6.0", "2.6.0"]
         assert group[1].url.path == "/city/id/city_ybw9xzwp7qrq/nearby"
         assert group[1].url.params["limit"] == "1"
         assert group[2].url.params["shortcode_source"] == "cldr"

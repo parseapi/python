@@ -491,7 +491,7 @@ def test_async_currency_helpers_are_available_through_the_public_client():
             assert (await client.currency("JPY"))["digits"] == 0
             await client.currency.rate("USD", "EUR", date="2026-10-30", amount=0)
         assert calls[0].url.path == "/currency/JPY"
-        assert calls[0].headers["x-api-version"] == "2.5.0"
+        assert calls[0].headers["x-api-version"] == "2.6.0"
         assert str(calls[1].url) == "https://api.parseapi.com/currency/USD/EUR?date=2026-10-30&amount=0"
     asyncio.run(run())
 

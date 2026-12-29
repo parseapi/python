@@ -12,8 +12,8 @@ from urllib.parse import quote
 import httpx
 from .city import CityAmbiguityCandidate, city_error_candidates
 
-VERSION = "1.15.0"
-_API_VERSION = "2.5.0"
+VERSION = "1.16.0"
+_API_VERSION = "2.6.0"
 DEFAULT_BASE_URL = "https://api.parseapi.com"
 DEFAULT_TIMEOUT = 10.0
 DEFAULT_RETRIES = 2
@@ -427,7 +427,7 @@ class ParseAPI:
         return self._get(f"/stack/{_seg(domain)}", {"deep": deep, "pretty": pretty})
 
     def domain(self, domain: str, *, deep: bool = False) -> Json:
-        """Check whether a domain is registered. Available registration details include dates, registrar, status and DNSSEC on paid plans."""
+        """Check the registrable domain for a hostname. Every plan includes available registration details. Use registered for the verdict and check registration before reading individual details."""
         return self._get(f"/domain/{_seg(domain)}", {"deep": deep})
 
     def asn(self, asn: str, *, lang: Optional[str] = None) -> Json:
@@ -929,7 +929,7 @@ class AsyncParseAPI:
         return await self._get(f"/stack/{_seg(domain)}", {"deep": deep, "pretty": pretty})
 
     async def domain(self, domain: str, *, deep: bool = False) -> Json:
-        """Check whether a domain is registered. Available registration details include dates, registrar, status and DNSSEC on paid plans."""
+        """Check the registrable domain for a hostname. Every plan includes available registration details. Use registered for the verdict and check registration before reading individual details."""
         return await self._get(f"/domain/{_seg(domain)}", {"deep": deep})
 
     async def asn(self, asn: str, *, lang: Optional[str] = None) -> Json:
